@@ -7,6 +7,7 @@ pub(super) struct Source {
     pub left: Option<u32>,
     pub right: Option<u32>,
     pub code: Line<'static>,
+    pub no_newline: bool,
 }
 
 impl Source {
@@ -37,6 +38,7 @@ impl File {
                 left: None,
                 right: None,
                 code: Line::raw(sanitize(h.label)),
+                no_newline: false,
             });
             let mut left = syntax.and_then(|s| s.painter(file.old.as_deref().unwrap_or(&name)));
             let mut right = syntax.and_then(|s| s.painter(&name));
@@ -53,6 +55,7 @@ impl File {
                     left: row.old,
                     right: row.new,
                     code,
+                    no_newline: row.no_newline,
                 });
             }
         }

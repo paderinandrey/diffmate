@@ -46,14 +46,16 @@ pub(super) fn line(
     budget: &mut usize,
 ) -> Line<'static> {
     let mut clean = sanitize(raw).replace('\t', "    ");
-    if clean.len() > 1500 || *budget < clean.len() + 1 || painter.is_none() {
+    if clean.len() > 1500 || *budget < clean.len() + 1 {
+        *painter = None;
         return Line::raw(clean);
     }
+    let Some(active) = painter else {
+        return Line::raw(clean);
+    };
     *budget -= clean.len() + 1;
     clean.push('\n');
-    if let Some(painter) = painter
-        && let Ok(parts) = painter.lines.highlight_line(&clean, painter.set)
-    {
+    if let Ok(parts) = active.lines.highlight_line(&clean, active.set) {
         let spans = parts
             .into_iter()
             .filter_map(|(style, text)| {
@@ -66,6 +68,7 @@ pub(super) fn line(
             .collect::<Vec<_>>();
         return Line::from(spans);
     }
+    *painter = None;
     clean.pop();
     Line::raw(clean)
 }

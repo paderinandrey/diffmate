@@ -4,6 +4,7 @@ pub(crate) struct Code<'a> {
     pub old: Option<u32>,
     pub new: Option<u32>,
     pub text: &'a str,
+    pub no_newline: bool,
 }
 
 pub(super) struct Header {
@@ -46,10 +47,12 @@ pub(super) fn consume<'a, I: Iterator<Item = &'a str>>(
             Some(b' ') | None => (true, true),
             Some(_) => return,
         };
+        lines.next();
         emit(Code {
             old: left.then_some(old),
             new: right.then_some(new),
             text: line.get(1..).unwrap_or_default(),
+            no_newline: lines.next_if_eq(&"\\ No newline at end of file").is_some(),
         });
         if left {
             old = old.saturating_add(1);
@@ -59,6 +62,5 @@ pub(super) fn consume<'a, I: Iterator<Item = &'a str>>(
             new = new.saturating_add(1);
             new_left = new_left.saturating_sub(1);
         }
-        lines.next();
     }
 }

@@ -79,6 +79,17 @@ proptest! {
         let marker = if truncated { "TRUNCATED: cut\n" } else { "" };
         let text: String = files.iter().map(render).collect();
         let index = parse(format!("{marker}{text}").as_bytes());
+        let parsed = super::super::files(&text);
+        for (file, actual) in files.iter().zip(parsed) {
+            let expected_hunks = place(file);
+            prop_assert_eq!(actual.hunks.len(), expected_hunks.len());
+            for (hunk, expected) in actual.hunks.iter().zip(expected_hunks) {
+                prop_assert_eq!(hunk.lines.len(), expected.ops.len());
+                for (i, row) in hunk.lines.iter().enumerate() {
+                    prop_assert_eq!(row.no_newline, expected.no_newline && i + 1 == hunk.lines.len());
+                }
+            }
+        }
         let with_hunks = files.iter().filter(|file| !file.hunks.is_empty());
         prop_assert_eq!(index.files.len(), with_hunks.count());
         for file in &files {

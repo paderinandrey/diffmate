@@ -1,5 +1,6 @@
 mod actions;
 mod local;
+mod newline;
 mod source;
 mod threads;
 

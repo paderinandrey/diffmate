@@ -36,3 +36,18 @@ fn paired_rows_preserve_uneven_replacements_and_hunk_boundaries() {
     assert_eq!((rows[2].left, rows[2].right), (Some(2), None));
     assert_eq!((rows[5].left, rows[5].right), (None, Some(7)));
 }
+
+#[test]
+fn highlighting_stays_plain_after_a_skipped_line() {
+    let syntax = Syntax::load();
+    for (length, mut budget) in [(1501, 4096), (40, 32)] {
+        let mut painter = syntax.painter("lib.rs");
+        let opening = format!("/*{}", "a".repeat(length));
+        let before = budget;
+        highlight::line(&opening, &mut painter, &mut budget);
+        let next = highlight::line("fn hidden() {}", &mut painter, &mut budget);
+        assert_eq!(next.to_string(), "fn hidden() {}");
+        assert!(next.spans.iter().all(|s| s.style.fg.is_none()));
+        assert_eq!(budget, before);
+    }
+}
