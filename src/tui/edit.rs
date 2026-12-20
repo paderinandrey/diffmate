@@ -8,13 +8,13 @@ use std::path::{Path, PathBuf};
 use tokio::io::AsyncWriteExt;
 
 pub enum Piece {
-    Finding { id: String, title: String, body: String },
+    Finding(crate::store::status::DraftFinding),
     Note { draft_id: i64, index: usize, text: String },
 }
 pub enum Edited {
     Same,
-    Finding(String, String),
-    Note(String),
+    Finding(String, String, PathBuf),
+    Note(String, PathBuf),
     Message(&'static str),
 }
 const FAILED: &str = "the editor could not be started";
@@ -37,27 +37,30 @@ pub async fn run(editor: Option<&str>, cache: &Path, piece: &Piece, live: bool, 
         Ok(status) if status.success() => tokio::fs::read(&path).await.ok(),
         _ => None,
     };
-    let _ = tokio::fs::remove_file(&path).await;
-    Ok(match outcome {
+    let edit = match outcome {
         Err(_) => Edited::Message(FAILED),
         Ok(status) if !status.success() => Edited::Same,
-        Ok(_) => saved.map_or(Edited::Message(FAILED), |got| changed(piece, &original, &got)),
-    })
+        Ok(_) => saved.map_or(Edited::Message(FAILED), |got| changed(piece, &original, &got, &path)),
+    };
+    if matches!(edit, Edited::Same | Edited::Message(_)) {
+        let _ = tokio::fs::remove_file(&path).await;
+    }
+    Ok(edit)
 }
-fn changed(piece: &Piece, original: &[u8], got: &[u8]) -> Edited {
+fn changed(piece: &Piece, original: &[u8], got: &[u8], path: &Path) -> Edited {
     if got == original || got.iter().all(u8::is_ascii_whitespace) { return Edited::Same; }
     let Ok(text) = std::str::from_utf8(got) else {
         return if matches!(piece, Piece::Note { .. }) { Edited::Same } else { Edited::Message(SHAPE) };
     };
     match (piece, text.split_once("\n\n")) {
-        (Piece::Note { .. }, _) => Edited::Note(text.to_string()),
-        (_, Some((title, body))) if !title.is_empty() => Edited::Finding(title.to_string(), body.to_string()),
+        (Piece::Note { .. }, _) => Edited::Note(text.to_string(), path.to_path_buf()),
+        (_, Some((title, body))) if !title.is_empty() => Edited::Finding(title.to_string(), body.to_string(), path.to_path_buf()),
         _ => Edited::Message(SHAPE),
     }
 }
 fn named(cache: &Path, piece: &Piece, file_seq: &mut u64) -> Option<PathBuf> {
     let name = match piece {
-        Piece::Finding { id, .. } => id.clone(),
+        Piece::Finding(finding) => finding.id.clone(),
         Piece::Note { draft_id, index, .. } => format!("note-{draft_id}-{index}"),
     };
     let bad = name.is_empty() || name == "." || name == ".." || name.contains(['/', '\\']);
@@ -68,7 +71,7 @@ fn named(cache: &Path, piece: &Piece, file_seq: &mut u64) -> Option<PathBuf> {
 }
 fn bytes(piece: &Piece) -> Vec<u8> {
     match piece {
-        Piece::Finding { title, body, .. } => format!("{title}\n\n{body}").into_bytes(),
+        Piece::Finding(finding) => format!("{}\n\n{}", finding.title, finding.body).into_bytes(),
         Piece::Note { text, .. } => text.as_bytes().to_vec(),
     }
 }

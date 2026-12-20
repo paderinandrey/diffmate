@@ -80,10 +80,15 @@ async fn a_confirmation_never_sends_edits_made_in_another_session() {
         .await
         .unwrap();
     assert!(session.confirming());
-    store
-        .save_finding_text("f1", "unseen title", "unseen body")
-        .await
-        .unwrap();
+    let draft = store.displayed_draft(1).await;
+    assert_eq!(draft.findings[0].id, "f1");
+    assert!(
+        store
+            .save_finding_text(&draft.findings[0], "unseen title", "unseen body")
+            .await
+            .unwrap()
+            .is_some()
+    );
     session.highlight_confirm(false);
     super::super::apply(&mut session, &store, &mode, key(KeyCode::Enter), None)
         .await

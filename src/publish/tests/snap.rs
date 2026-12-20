@@ -18,10 +18,15 @@ async fn snapshot_ignores_later_edits() {
         .await
         .unwrap();
     let before = cell::<String>(&store, "SELECT snapshot FROM publications").await;
-    store
-        .save_finding_text("f1", "Changed", "Changed body")
-        .await
-        .unwrap();
+    let draft = store.displayed_draft(1).await;
+    assert_eq!(draft.findings[0].id, "f1");
+    assert!(
+        store
+            .save_finding_text(&draft.findings[0], "Changed", "Changed body")
+            .await
+            .unwrap()
+            .is_some()
+    );
     let after = cell::<String>(&store, "SELECT snapshot FROM publications").await;
     assert_eq!(before, after);
     execute_publish(&store, &script, job, 2).await.unwrap();

@@ -33,6 +33,78 @@ async fn shown(store: &Store, cache: &Path, editor: Option<&str>, keys: &[KeyCod
     queue::text_of(&drawn.await.unwrap())
 }
 
+#[tokio::test]
+async fn stale_editor_saves_preserve_the_other_sessions_changes() {
+    for note in [false, true] {
+        let (tmp, store, bin) = draft(true).await;
+        let mut session = crate::tui::model::Session::load(&store).await.unwrap();
+        session.open_draft(&store).await.unwrap();
+        let flag = if note {
+            session.move_down();
+            session.move_down();
+            "--note"
+        } else {
+            "--body"
+        };
+        session.prepare(
+            Some(format!("{bin} {flag}")),
+            tmp.path().join("cache"),
+            false,
+        );
+        store
+            .call(|conn| {
+                conn.execute_batch(
+                    r#"UPDATE findings SET title = 'concurrent', decision = 'dropped';
+                       UPDATE drafts SET future_improvements = '["another note"]';"#,
+                )
+            })
+            .await
+            .unwrap();
+        let saved = cell(&store, SNAP).await;
+        session.edit_selected(&store).await.unwrap();
+        assert_eq!(cell(&store, SNAP).await, saved);
+        let notice = session.notice().unwrap();
+        assert!(notice.contains("changed"));
+        let path = notice.split_once("Your edit is in ").unwrap().1;
+        let text = std::fs::read_to_string(path).unwrap();
+        assert!(text.contains(if note { "fresh note" } else { "fresh body" }));
+        let draft = session.draft().unwrap().0;
+        assert_eq!(draft.findings[0].title, "concurrent");
+        assert_eq!(draft.future, ["another note"]);
+    }
+}
+
+#[tokio::test]
+async fn a_new_decision_blocks_an_old_edit_but_other_notes_can_change() {
+    let (_tmp, store, _) = draft(true).await;
+    let original = store.displayed_draft(1).await;
+    store.set_decision("a", "dropped").await.unwrap();
+    let saved = store
+        .save_finding_text(&original.findings[0], "One", "late")
+        .await
+        .unwrap();
+    assert_eq!(saved, None);
+    store
+        .call(|conn| {
+            conn.execute(
+                r#"UPDATE drafts SET future_improvements = '["keep this","new"]'"#,
+                [],
+            )
+        })
+        .await
+        .unwrap();
+    assert!(
+        store
+            .save_future_improvement(1, 0, &original.future[0], "first")
+            .await
+            .unwrap()
+    );
+    let current = store.displayed_draft(1).await;
+    assert_eq!(current.findings[0].decision, "dropped");
+    assert_eq!(current.findings[0].body, "body a");
+    assert_eq!(current.future, ["first", "new"]);
+}
+
 #[rustfmt::skip]
 #[tokio::test(start_paused = true)]
 async fn editor_saves_only_a_real_change() {

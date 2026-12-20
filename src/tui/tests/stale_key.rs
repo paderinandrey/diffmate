@@ -175,10 +175,15 @@ async fn queued_approve_needs_a_redraw_after_a_concurrent_edit_to_the_same_draft
     publish::seed(&store).await;
     let paths = paths(&tmp);
     let mut session = shown(&store, &paths.lock()).await;
-    store
-        .save_finding_text("f1", "another title", "another body")
-        .await
-        .unwrap();
+    let draft = store.displayed_draft(1).await;
+    assert_eq!(draft.findings[0].id, "f1");
+    assert!(
+        store
+            .save_finding_text(&draft.findings[0], "another title", "another body")
+            .await
+            .unwrap()
+            .is_some()
+    );
     session.reload(&store).await.unwrap();
     assert_eq!(session.draft_id(), Some(1));
     assert!(!press(&mut session, &store, &paths, &[KeyCode::Char('a')]).await);

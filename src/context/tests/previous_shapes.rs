@@ -155,11 +155,13 @@ async fn previous_json_keeps_the_agent_text_after_an_edit() {
         )
         .await
         .unwrap();
+    let draft = store.displayed_draft(job.target_id).await;
+    assert_eq!(draft.findings[0].id, format!("{run}.1"));
     let decision = store
-        .save_finding_text(&format!("{run}.1"), "Owner title", "Owner body")
+        .save_finding_text(&draft.findings[0], "Owner title", "Owner body")
         .await
         .unwrap();
-    assert_eq!(decision, "edited");
+    assert_eq!(decision.as_deref(), Some("edited"));
     let dir = tmp.path().join("next");
     fs::create_dir(&dir).unwrap();
     let (document, _) = written(&store, &dir, (job.target_id, run + 1)).await;

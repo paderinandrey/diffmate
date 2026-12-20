@@ -497,32 +497,42 @@ impl Session {
         if self.live {
             self.repaint = true;
         }
-        match edited {
-            super::edit::Edited::Same => Ok(()),
-            super::edit::Edited::Message(text) => {
+        let (saved, path) = match (piece, edited) {
+            (_, super::edit::Edited::Message(text)) => {
                 self.notice = Some(text.to_string());
-                Ok(())
+                return Ok(());
             }
-            super::edit::Edited::Finding(title, body) => {
-                let super::edit::Piece::Finding { id, .. } = &piece else {
-                    return Ok(());
-                };
-                store.save_finding_text(id, &title, &body).await?;
-                self.reload(store).await
+            (
+                super::edit::Piece::Finding(original),
+                super::edit::Edited::Finding(title, body, path),
+            ) => {
+                let saved = store.save_finding_text(&original, &title, &body).await?;
+                (saved.is_some(), path)
             }
-            super::edit::Edited::Note(text) => {
-                let super::edit::Piece::Note {
-                    draft_id, index, ..
-                } = &piece
-                else {
-                    return Ok(());
-                };
-                store
-                    .save_future_improvement(*draft_id, *index, &text)
+            (
+                super::edit::Piece::Note {
+                    draft_id,
+                    index,
+                    text: original,
+                },
+                super::edit::Edited::Note(text, path),
+            ) => {
+                let saved = store
+                    .save_future_improvement(draft_id, index, &original, &text)
                     .await?;
-                self.reload(store).await
+                (saved, path)
             }
+            _ => return Ok(()),
+        };
+        if saved {
+            let _ = tokio::fs::remove_file(path).await;
+        } else {
+            self.set_notice(format!(
+                "Draft changed in another session. Your edit is in {}",
+                path.display()
+            ));
         }
+        self.reload(store).await
     }
 
     pub async fn include_limitation(&mut self, store: &Store) -> Result<(), Error> {
@@ -542,11 +552,7 @@ impl Session {
     fn piece(&self) -> Option<super::edit::Piece> {
         let (draft, focus) = self.draft()?;
         if let Some(finding) = draft.findings.get(focus) {
-            return Some(super::edit::Piece::Finding {
-                id: finding.id.clone(),
-                title: finding.title.clone(),
-                body: finding.body.clone(),
-            });
+            return Some(super::edit::Piece::Finding(finding.clone()));
         }
         match super::draw::past_findings(draft, focus)? {
             super::draw::Place::Limitation => None,
