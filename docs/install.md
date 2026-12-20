@@ -132,6 +132,44 @@ PR lookups, reconciliation, and comment sync. A search timeout leaves
 tracking unchanged. A sync timeout schedules another attempt, and a
 reconciliation timeout leaves the publication outcome unknown.
 
+## Appearance and navigation
+
+Add this optional section at the end of `~/.config/diffmate/config.toml`.
+These are the defaults. Restart the TUI or `watch` to load changes.
+
+```toml
+[appearance]
+theme = "catppuccin-mocha"
+icons = "nerd-font"
+animations = true
+notification_emoji = true
+```
+
+- Choose `catppuccin-mocha`, `tokyo-night`, or `system` for the terminal palette.
+  Set a nonempty `NO_COLOR` to turn off colors.
+- Select a Nerd Font in your terminal for `nerd-font`. If you see empty
+  squares, use `unicode`, `emoji`, or `ascii`. `TERM=dumb` selects ASCII
+  with colors and motion off.
+- Set `animations = false` to use static activity icons and disable brief
+  decision highlights. Set `notification_emoji = false` for plain macOS
+  notification titles. These settings leave GitHub reviews unchanged.
+
+Press `?` for keyboard shortcuts. In the queue, `/` searches the repository
+label or PR number. Use the arrows to choose a match, Enter to select it,
+or Esc to cancel. The queue also supports `j` and `k` for down and up.
+`Home` and `End` jump to the first and last items.
+
+In a draft, `k` keeps a finding. `[` and `]` jump between undecided
+findings. The progress bar counts every decision, including dropped findings.
+Press `p` for a read-only preview of the review body and inline comments.
+It omits dropped and undecided findings and hides the internal tracking
+markers. A limitation only appears in the review body if you included it.
+Use the arrows, Page Up, Page Down, Home or End to scroll.
+
+Esc returns to the draft. Once all decisions are made, `a` approves,
+`r` requests changes and `c` comments. On a current draft these keys
+start publication immediately. A stale draft still requires confirmation.
+
 ## Update
 
 Close older `tui` and `review` processes before restarting `watch` with
