@@ -13,11 +13,28 @@ pub(super) fn screen(
     focus: usize,
     scroll: usize,
 ) -> super::Window {
+    if draft.diff_truncated && area.height > 0 {
+        let warning = if draft.findings.is_empty() {
+            format!("{}  ·  No findings.", super::DIFF_WARNING)
+        } else {
+            super::DIFF_WARNING.to_owned()
+        };
+        let warning = Paragraph::new(warning).bold();
+        frame.render_widget(warning, Rect { height: 1, ..area });
+        area.y += 1;
+        area.height -= 1;
+    }
     if area.height > 0 {
-        let bar = Rect { height: 1, ..area };
-        frame.render_widget(Paragraph::new(sanitize(&draft.freshness)).bold(), bar);
-        area.y = area.y.saturating_add(1);
-        area.height = area.height.saturating_sub(1);
+        let revision = format!(
+            "Reviewed {:.12}  ·  {}",
+            sanitize(&draft.head),
+            sanitize(&draft.freshness)
+        );
+        let lines = super::wrapped(&revision, area.width, 1 + u16::from(area.height >= 6));
+        let height = u16::try_from(lines.height()).unwrap_or(1);
+        frame.render_widget(Paragraph::new(lines), Rect { height, ..area });
+        area.y = area.y.saturating_add(height);
+        area.height -= height;
     }
     let width = usize::from(area.width);
     let mut rows = Vec::new();

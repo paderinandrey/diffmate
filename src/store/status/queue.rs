@@ -42,7 +42,7 @@ impl Store {
     pub async fn queue_rows(&self) -> Result<Vec<QueueRow>, Error> {
         let now = now_ms();
         self.call(move |conn| {
-            let sql = format!("{} ORDER BY t.id DESC", super::SQL);
+            let sql = format!("{} ORDER BY t.id DESC", super::status_sql());
             let mut statement = conn.prepare(&sql)?;
             let rows = statement.query_map([], read_status)?;
             rows.map(|row| row.map(|target| queue_row(target, now)))

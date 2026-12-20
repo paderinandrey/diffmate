@@ -8,6 +8,26 @@ fn retries() -> u32 {
 }
 
 #[tokio::test]
+async fn a_push_during_the_review_checks_stops_the_post() {
+    let (_tmp, store, paths, gh) = open_gh(RUN).await;
+    gh.then(RUN);
+    gh.then(LIVE);
+    let text = press(&store, &paths, &gh, &[KeyCode::Enter, KeyCode::Char('r')]).await;
+    assert_eq!(gh.seen(), []);
+    assert_eq!(
+        pair(&store).await,
+        ("pending".into(), "needs_confirmation".into())
+    );
+    assert_eq!(
+        cell::<String>(&store, "SELECT head_sha FROM targets").await,
+        LIVE
+    );
+    for part in ["o/r#1", "REQUEST_CHANGES", &RUN[..12], &LIVE[..12]] {
+        assert!(text.contains(part), "{part} missing from {text}");
+    }
+}
+
+#[tokio::test]
 async fn head_moved_needs_confirmation() {
     let (_tmp, store, paths, gh) = open_gh(RUN).await;
     gh.then(LIVE);

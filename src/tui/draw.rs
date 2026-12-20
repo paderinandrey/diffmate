@@ -2,6 +2,8 @@ mod draft;
 mod queue;
 mod wrap;
 
+pub(super) const DIFF_WARNING: &str = "Warning: diff.patch was truncated";
+
 pub(super) enum Place {
     Limitation,
     Note(usize),

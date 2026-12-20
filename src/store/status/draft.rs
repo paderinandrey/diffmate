@@ -3,7 +3,7 @@ use crate::error::Error;
 use crate::store::TargetId;
 use rusqlite::{Connection, OptionalExtension, params};
 
-#[derive(PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub(crate) struct DraftFinding {
     pub id: String,
     pub path: Option<String>,
@@ -18,6 +18,8 @@ pub(crate) struct DraftFinding {
 
 pub(crate) struct DraftView {
     pub id: i64,
+    pub head: String,
+    pub diff_truncated: bool,
     pub findings: Vec<DraftFinding>,
     pub limitation: Option<String>,
     pub future: Vec<String>,
@@ -59,6 +61,7 @@ pub(crate) fn findings(conn: &Connection, draft: i64) -> rusqlite::Result<Vec<Dr
 impl DraftView {
     pub(crate) fn same_content(&self, other: &Self) -> bool {
         self.id == other.id
+            && self.diff_truncated == other.diff_truncated
             && self.findings == other.findings
             && self.limitation == other.limitation
             && self.future == other.future
@@ -77,55 +80,56 @@ impl Store {
     pub(crate) async fn displayed_draft(&self, target: TargetId) -> std::sync::Arc<DraftView> {
         self.latest_draft(target).await.unwrap().unwrap().into()
     }
+
+    pub async fn latest_result_draft(&self, target: TargetId) -> Result<Option<i64>, Error> {
+        self.call(move |conn| {
+            let sql = format!(
+                "SELECT d.id FROM targets t JOIN drafts d ON d.run_id = {} WHERE t.id = ?1",
+                super::LAST_RESULT
+            );
+            conn.query_row(&sql, [target], |row| row.get(0)).optional()
+        })
+        .await
+    }
+
     pub async fn latest_draft(&self, target: TargetId) -> Result<Option<DraftView>, Error> {
         let now = crate::store::now_ms();
         self.call(move |conn| {
-            let sql = "SELECT d.id, d.limitation, d.future_improvements, d.limitation_included,
-                              r.head_sha, t.head_sha, t.head_checked_at
-                       FROM drafts d
-                       JOIN runs r ON r.id = d.run_id
-                       JOIN targets t ON t.id = r.target_id
-                       WHERE r.target_id = ?1 AND r.state = 'succeeded'
-                       ORDER BY r.id DESC LIMIT 1";
-            let Some(row) = conn
-                .query_row(sql, params![target], |row| {
-                    Ok((
-                        row.get(0)?,
-                        row.get(1)?,
-                        row.get::<_, String>(2)?,
-                        row.get::<_, i64>(3)?,
-                        row.get::<_, String>(4)?,
-                        row.get::<_, Option<String>>(5)?,
-                        row.get::<_, Option<i64>>(6)?,
-                    ))
-                })
-                .optional()?
-            else {
-                return Ok(None);
-            };
-            let (draft_id, limitation, future, included, run_head, known_head, checked): (
-                i64,
-                Option<String>,
-                String,
-                i64,
-                String,
-                Option<String>,
-                Option<i64>,
-            ) = row;
-            let known = known_head.zip(checked);
-            let findings = findings(conn, draft_id)?;
-            Ok(Some(DraftView {
-                id: draft_id,
-                findings,
-                limitation,
-                future: improvements(&future)?,
-                included: included == 1,
-                freshness: crate::status::freshness::stored(
-                    &run_head,
-                    known.as_ref().map(|(head, at)| (head.as_str(), *at)),
-                    now,
-                ),
-            }))
+            let sql = format!(
+                "SELECT d.id, d.limitation, d.future_improvements, d.limitation_included,
+                        r.head_sha, t.head_sha, t.head_checked_at,
+                        EXISTS(SELECT 1 FROM json_each(r.warnings) WHERE value = ?2)
+                 FROM targets t
+                 JOIN runs r ON r.id = {} AND r.target_id = t.id
+                 JOIN drafts d ON d.run_id = r.id
+                 WHERE t.id = ?1 AND r.state = 'succeeded'",
+                super::draft_run()
+            );
+            conn.query_row(
+                &sql,
+                params![target, crate::context::DIFF_TRUNCATED],
+                |row| {
+                    let id = row.get(0)?;
+                    let head: String = row.get(4)?;
+                    let known: Option<String> = row.get(5)?;
+                    let checked: Option<i64> = row.get(6)?;
+                    Ok(DraftView {
+                        id,
+                        findings: findings(conn, id)?,
+                        limitation: row.get(1)?,
+                        future: improvements(&row.get::<_, String>(2)?)?,
+                        included: row.get(3)?,
+                        freshness: crate::status::freshness::stored(
+                            &head,
+                            known.as_deref().zip(checked),
+                            now,
+                        ),
+                        head,
+                        diff_truncated: row.get(7)?,
+                    })
+                },
+            )
+            .optional()
         })
         .await
     }

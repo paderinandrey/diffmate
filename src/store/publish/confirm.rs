@@ -1,16 +1,22 @@
 use rusqlite::{Connection, TransactionBehavior, params};
 
 pub(super) fn needs_confirmation(
-    conn: &Connection,
+    conn: &mut Connection,
     job_id: i64,
     seen_sha: &str,
 ) -> rusqlite::Result<()> {
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let now = crate::store::now_ms();
     let sql = "UPDATE jobs SET state = 'needs_confirmation', head_sha = ?2, updated_at = ?3 WHERE id = ?1 AND kind = 'publish'";
-    if conn.execute(sql, params![job_id, seen_sha, now])? != 1 {
+    if tx.execute(sql, params![job_id, seen_sha, now])? != 1 {
         return Err(constraint("publish job is missing"));
     }
-    Ok(())
+    tx.execute(
+        "UPDATE targets SET head_sha = ?2, head_checked_at = ?3
+         WHERE id = (SELECT target_id FROM jobs WHERE id = ?1)",
+        params![job_id, seen_sha, now],
+    )?;
+    tx.commit()
 }
 
 pub(super) fn reconfirm(

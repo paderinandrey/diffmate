@@ -44,9 +44,10 @@ pub(super) async fn refresh(session: &mut Session, store: &Store) -> Result<(), 
     if session.confirming() {
         return Ok(());
     }
-    let Some(target) = session.selected_target() else {
+    let Some(row) = session.rows.get(session.selected) else {
         return Ok(());
     };
+    let target = row.target_id;
     let draft = session.draft_id();
     let publication = row::load(store, target, draft).await?;
     let Some(p) = publication else {
@@ -57,8 +58,14 @@ pub(super) async fn refresh(session: &mut Session, store: &Store) -> Result<(), 
         && p.state == "pending"
         && let Some(seen) = &p.seen
     {
-        let now = crate::store::now_ms();
-        let line = crate::status::freshness::stored(&p.run, Some((seen.as_str(), now)), now);
+        let line = super::confirm::review_prompt(
+            &row.label,
+            &p.event,
+            &p.run,
+            seen,
+            p.checked_at,
+            p.diff_truncated,
+        );
         session.ask_moved(p.draft, &p.id, seen, line);
     }
     let text = p.status();

@@ -33,6 +33,27 @@ pub(crate) struct Confirm {
     pub(super) purpose: Purpose,
 }
 
+pub(super) fn review_prompt(
+    label: &str,
+    event: &str,
+    reviewed: &str,
+    head: &str,
+    checked_at: i64,
+    diff_truncated: bool,
+) -> String {
+    let freshness = crate::status::freshness::stored(
+        reviewed,
+        Some((head, checked_at)),
+        crate::store::now_ms(),
+    );
+    let mut prompt = format!("{event}  {label}\nReviewed {reviewed:.12}  ·  {freshness}");
+    if diff_truncated {
+        prompt.push('\n');
+        prompt.push_str(super::draw::DIFF_WARNING);
+    }
+    prompt
+}
+
 impl Confirm {
     pub(super) fn discard(pr: crate::pr_url::PrRef) -> Self {
         Self {
@@ -76,7 +97,7 @@ impl Confirm {
 }
 
 pub(super) fn draw(frame: &mut Frame<'_>, confirm: &Confirm, mut area: Rect) {
-    if area.height >= 6 {
+    if area.height >= 6 && !matches!(confirm.purpose, Purpose::Send(_)) {
         frame.render_widget(
             Paragraph::new("Confirm action").bold(),
             Rect { height: 1, ..area },

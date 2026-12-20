@@ -31,12 +31,27 @@ pub(crate) struct RetryView {
     pub has_failed_run: bool,
 }
 
-const SQL: &str = "SELECT t.owner, t.repo, t.number, t.tracking,
+const LAST_RESULT: &str = "coalesce(
+    (SELECT result_run_id FROM jobs WHERE target_id = t.id AND kind = 'review'
+     AND state = 'succeeded' ORDER BY id DESC LIMIT 1),
+    (SELECT max(id) FROM runs WHERE target_id = t.id AND state = 'succeeded'))";
+
+fn draft_run() -> String {
+    format!(
+        "coalesce(
+        (SELECT max(id) FROM runs WHERE target_id = t.id AND head_sha = t.head_sha
+         AND state = 'succeeded'), {LAST_RESULT})"
+    )
+}
+
+fn status_sql() -> String {
+    let selected = draft_run();
+    format!(
+        "SELECT t.owner, t.repo, t.number, t.tracking,
        j.state, j.failure_reason, r.state, r.result, r.failure_kind, r.interrupted_cause,
        (SELECT count(*) FROM findings f WHERE f.run_id = r.id),
        t.head_sha, t.head_checked_at,
-       (SELECT head_sha FROM runs WHERE target_id = t.id AND state = 'succeeded'
-        ORDER BY id DESC LIMIT 1),
+       (SELECT head_sha FROM runs WHERE id = {selected}),
        j.origin, coalesce(j.retry_count, 0), j.max_retries, j.next_attempt_at,
        EXISTS (SELECT 1 FROM runs WHERE job_id = j.id AND state = 'failed'),
        t.id,
@@ -47,7 +62,9 @@ const SQL: &str = "SELECT t.owner, t.repo, t.number, t.tracking,
     FROM targets t
     LEFT JOIN jobs j ON j.id = (SELECT max(id) FROM jobs WHERE target_id = t.id AND kind = 'review')
     LEFT JOIN runs r ON r.id = coalesce(j.result_run_id,
-        (SELECT max(id) FROM runs WHERE job_id = j.id))";
+        (SELECT max(id) FROM runs WHERE job_id = j.id))"
+    )
+}
 
 pub(super) fn read_status(row: &rusqlite::Row<'_>) -> rusqlite::Result<TargetStatus> {
     let number: i64 = row.get(2)?;
@@ -92,7 +109,7 @@ pub(super) fn read_status(row: &rusqlite::Row<'_>) -> rusqlite::Result<TargetSta
 impl Store {
     pub async fn target_statuses(&self) -> Result<Vec<TargetStatus>, Error> {
         self.call(|conn| {
-            let sql = format!("{SQL} ORDER BY t.id");
+            let sql = format!("{} ORDER BY t.id", status_sql());
             let mut statement = conn.prepare(&sql)?;
             let rows = statement.query_map([], read_status)?;
             rows.collect()

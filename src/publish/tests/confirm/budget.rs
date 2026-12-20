@@ -83,8 +83,8 @@ async fn each_check_can_recover_after_its_first_timeout_and_post_once() {
             .await
             .unwrap();
         assert_eq!(start.elapsed(), Duration::from_secs(6));
-        let mut expected = [1; 4];
-        expected[index] = 2;
+        let mut expected = [2, 1, 1, 1];
+        expected[index] += 1;
         assert_eq!(gh.calls(), expected);
         assert_eq!(pair(&store).await, ("submitted".into(), "succeeded".into()));
     }

@@ -18,6 +18,35 @@ async fn moved(store: &Store, seen: &str) {
 }
 
 #[tokio::test]
+async fn a_reopened_confirmation_identifies_the_review_and_ages_the_observation() {
+    let (tmp, store) = open().await;
+    moved(&store, &"b".repeat(40)).await;
+    let checked = crate::store::now_ms() - 3_700_000;
+    store
+        .call(move |conn| {
+            conn.execute(
+                "UPDATE runs SET warnings = json_array(?1)",
+                [crate::context::DIFF_TRUNCATED],
+            )?;
+            conn.execute("UPDATE jobs SET updated_at = ?1 WHERE id = 2", [checked])
+        })
+        .await
+        .unwrap();
+    let session = fixture::serve(&store, &paths(&tmp)).await;
+    let prompt = &session.confirm_modal().unwrap().prompt;
+    for part in [
+        "o/r#1",
+        "COMMENT",
+        &super::queue::HEAD[..12],
+        "bbbbbbbbbbbb",
+        "checked 1h ago",
+        "diff.patch was truncated",
+    ] {
+        assert!(prompt.contains(part), "{part} missing from {prompt}");
+    }
+}
+
+#[tokio::test]
 async fn send_anyway_from_the_queue_resumes_the_publication() {
     let seen = "b".repeat(40);
     let (tmp, store) = open().await;

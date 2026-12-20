@@ -22,6 +22,8 @@ use std::path::Path;
 
 pub(crate) use files::write_prompt;
 
+pub(crate) const DIFF_TRUNCATED: &str = "diff.patch was truncated; the agent saw only part of it";
+
 pub(crate) struct ContextInputs<'a, G, H> {
     pub dir: &'a Path,
     pub pr: &'a PrRef,
@@ -60,7 +62,9 @@ pub(crate) async fn write<G: Git, H: Gh>(
     note_truncation(&mut warnings, "pr.md", &pr_md);
     put(&inputs.dir.join("pr.md"), pr_md).await?;
     let diff_as_written = cap_diff(&inputs.diff, DIFF_CAP);
-    note_truncation(&mut warnings, "diff.patch", &diff_as_written);
+    if inputs.diff.len() > DIFF_CAP {
+        warnings.push(DIFF_TRUNCATED.to_owned());
+    }
     put(&inputs.dir.join("diff.patch"), &diff_as_written).await?;
     let merge_base = inputs.revision.merge_base_sha.as_str();
     let at = (inputs.repo, merge_base);
