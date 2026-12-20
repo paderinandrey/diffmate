@@ -6,6 +6,8 @@ mod config_tests;
 #[cfg(test)]
 mod fixture;
 #[cfg(test)]
+pub(crate) use fixture::viewer_sample;
+#[cfg(test)]
 mod isolation_tests;
 mod refname;
 #[cfg(test)]
@@ -66,6 +68,15 @@ pub(crate) trait Git {
         base: &str,
         head: &str,
     ) -> impl Future<Output = Result<Vec<u8>, Error>> + Send;
+    fn context_diff(
+        &self,
+        repo: &Path,
+        base: &str,
+        head: &str,
+        _paths: &[&str],
+    ) -> impl Future<Output = Result<Vec<u8>, Error>> + Send {
+        self.diff(repo, base, head)
+    }
     fn worktree_remove(
         &self,
         repo: &Path,

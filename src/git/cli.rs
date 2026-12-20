@@ -86,6 +86,28 @@ impl Git for GitCli {
         Box::pin(run_tool("git", self.command(Some(repo), args))).await
     }
 
+    async fn context_diff(
+        &self,
+        repo: &Path,
+        base: &str,
+        head: &str,
+        paths: &[&str],
+    ) -> Result<Vec<u8>, Error> {
+        let args = [
+            "--literal-pathspecs",
+            "diff",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--unified=30",
+            base,
+            head,
+            "--",
+        ];
+        let mut command = self.command(Some(repo), args);
+        command.args(paths);
+        Box::pin(run_tool("git", command)).await
+    }
+
     async fn worktree_remove(&self, repo: &Path, worktree: &Path) -> Result<(), Error> {
         let args = [os("worktree"), os("remove"), os("--force"), os(worktree)];
         GitCli::run(self.command(Some(repo), args)).await

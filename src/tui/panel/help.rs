@@ -31,6 +31,22 @@ impl Panel {
                 ][..],
             ),
             (
+                "Diff",
+                &[
+                    "Tab                 Switch between findings and code",
+                    "Up / Down           Move between lines and inline comments",
+                    "Left / Right        Scroll code horizontally",
+                    ", / .               Previous / next file",
+                    "Enter               Fold or expand an inline comment",
+                    "k / d / e           Keep, drop or edit the selected AI finding",
+                    "v                   Toggle unified and side by side",
+                    "g                   Toggle the GitHub discussion snapshot",
+                    "Space               Toggle 30 lines of context",
+                    "O                   Open a private copy at this revision",
+                    "Esc                 Return to findings",
+                ][..],
+            ),
+            (
                 "Publication",
                 &[
                     "a / r / c           Approve / request changes / comment",

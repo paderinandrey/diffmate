@@ -1,10 +1,9 @@
-use std::collections::HashSet;
 use std::iter::Peekable;
 
-#[derive(Default)]
-pub(super) struct Lines {
-    pub left: HashSet<u32>,
-    pub right: HashSet<u32>,
+pub(crate) struct Code<'a> {
+    pub old: Option<u32>,
+    pub new: Option<u32>,
+    pub text: &'a str,
 }
 
 pub(super) struct Header {
@@ -32,28 +31,33 @@ pub(super) fn header(line: &str) -> Option<Header> {
 pub(super) fn consume<'a, I: Iterator<Item = &'a str>>(
     header: &Header,
     lines: &mut Peekable<I>,
-    out: &mut Lines,
+    mut emit: impl FnMut(Code<'a>),
 ) {
     let ((mut old, mut old_left), (mut new, mut new_left)) = (header.old, header.new);
     while old_left > 0 || new_left > 0 {
-        let Some(line) = lines.peek() else { return };
-        match line.as_bytes().first() {
-            Some(b'\\') => {}
-            Some(b'-') => {
-                out.left.insert(old);
-                (old, old_left) = (old.saturating_add(1), old_left.saturating_sub(1));
+        let Some(&line) = lines.peek() else { return };
+        let (left, right) = match line.as_bytes().first() {
+            Some(b'\\') => {
+                lines.next();
+                continue;
             }
-            Some(b'+') => {
-                out.right.insert(new);
-                (new, new_left) = (new.saturating_add(1), new_left.saturating_sub(1));
-            }
-            Some(b' ') | None => {
-                out.left.insert(old);
-                out.right.insert(new);
-                (old, old_left) = (old.saturating_add(1), old_left.saturating_sub(1));
-                (new, new_left) = (new.saturating_add(1), new_left.saturating_sub(1));
-            }
+            Some(b'-') => (true, false),
+            Some(b'+') => (false, true),
+            Some(b' ') | None => (true, true),
             Some(_) => return,
+        };
+        emit(Code {
+            old: left.then_some(old),
+            new: right.then_some(new),
+            text: line.get(1..).unwrap_or_default(),
+        });
+        if left {
+            old = old.saturating_add(1);
+            old_left = old_left.saturating_sub(1);
+        }
+        if right {
+            new = new.saturating_add(1);
+            new_left = new_left.saturating_sub(1);
         }
         lines.next();
     }

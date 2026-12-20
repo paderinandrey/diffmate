@@ -4,8 +4,14 @@ mod path;
 mod tests;
 
 use crate::agent::Side;
-use hunk::Lines;
-use std::collections::HashMap;
+pub(crate) use hunk::Code;
+use std::collections::{HashMap, HashSet};
+
+#[derive(Default)]
+struct Lines {
+    left: HashSet<u32>,
+    right: HashSet<u32>,
+}
 
 #[derive(Default)]
 pub(crate) struct DiffIndex {
@@ -21,35 +27,64 @@ impl DiffIndex {
     }
 }
 
-#[derive(Default)]
-struct Section {
-    old: Option<String>,
-    new: Option<String>,
+pub(crate) struct File<'a> {
+    pub old: Option<String>,
+    pub new: Option<String>,
+    pub label: &'a str,
+    pub hunks: Vec<Hunk<'a>>,
+}
+
+pub(crate) struct Hunk<'a> {
+    pub label: &'a str,
+    pub lines: Vec<Code<'a>>,
+}
+
+impl File<'_> {
+    pub fn path(&self) -> Option<&str> {
+        self.new.as_deref().or(self.old.as_deref())
+    }
+}
+
+pub(crate) fn files(text: &str) -> Vec<File<'_>> {
+    let mut lines = text.lines().peekable();
+    let mut files = Vec::new();
+    while let Some(line) = lines.next() {
+        if let Some(label) = line.strip_prefix("diff --git ") {
+            files.push(File {
+                old: None,
+                new: None,
+                label,
+                hunks: Vec::new(),
+            });
+        } else if let Some(file) = files.last_mut() {
+            if let Some(rest) = line.strip_prefix("--- ") {
+                file.old = path::target(rest, 'a');
+            } else if let Some(rest) = line.strip_prefix("+++ ") {
+                file.new = path::target(rest, 'b');
+            } else if let Some(header) = hunk::header(line) {
+                let mut rows = Vec::new();
+                hunk::consume(&header, &mut lines, |code| rows.push(code));
+                file.hunks.push(Hunk {
+                    label: line,
+                    lines: rows,
+                });
+            }
+        }
+    }
+    files
 }
 
 pub(crate) fn parse(diff: &[u8]) -> DiffIndex {
     let text = String::from_utf8_lossy(diff);
-    let mut lines = text.lines().peekable();
     let mut index = DiffIndex::default();
-    let mut section: Option<Section> = None;
-    while let Some(line) = lines.next() {
-        if line.starts_with("diff --git ") {
-            section = Some(Section::default());
-        } else if let Some(section) = section.as_mut() {
-            if let Some(rest) = line.strip_prefix("--- ") {
-                section.old = path::target(rest, 'a');
-            } else if let Some(rest) = line.strip_prefix("+++ ") {
-                section.new = path::target(rest, 'b');
-            } else if let Some(header) = hunk::header(line) {
-                let mut found = Lines::default();
-                hunk::consume(&header, &mut lines, &mut found);
-                let key = section.new.as_ref().or(section.old.as_ref());
-                if let Some(key) = key {
-                    let entry = index.files.entry(key.clone()).or_default();
-                    entry.left.extend(found.left);
-                    entry.right.extend(found.right);
-                }
-            }
+    for file in files(&text) {
+        let Some(key) = file.path().filter(|_| !file.hunks.is_empty()) else {
+            continue;
+        };
+        let entry = index.files.entry(key.to_owned()).or_default();
+        for row in file.hunks.into_iter().flat_map(|h| h.lines) {
+            entry.left.extend(row.old);
+            entry.right.extend(row.new);
         }
     }
     index

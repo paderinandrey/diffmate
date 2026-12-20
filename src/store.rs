@@ -2,6 +2,7 @@ pub(crate) mod decisions;
 pub(crate) mod finish;
 pub(crate) mod jobs;
 mod migrate;
+pub(crate) mod patch;
 pub(crate) use migrate::SCHEMA_VERSION;
 pub(crate) mod poll;
 pub(crate) mod previous;

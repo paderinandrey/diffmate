@@ -48,7 +48,7 @@ impl Window {
     }
 }
 
-pub(super) fn screen(frame: &mut Frame<'_>, session: &Session, running: bool) -> Window {
+pub(super) fn screen(frame: &mut Frame<'_>, session: &mut Session, running: bool) -> Window {
     let mut area = frame.area();
     let p = session.skin.colors;
     frame.render_widget(Paragraph::new("").style(p.text), area);
@@ -73,6 +73,12 @@ pub(super) fn screen(frame: &mut Frame<'_>, session: &Session, running: bool) ->
     if let Some(panel) = &session.panel {
         return panel.screen(frame, area, session);
     }
+    if let Some(draft) = session.displayed_draft().cloned() {
+        let focus = session.draft().map_or(0, |(_, i)| i);
+        if let Some(view) = session.viewer.as_mut() {
+            view.align(&draft, focus);
+        }
+    }
     if area.height >= 9 {
         chrome::draw(frame, &mut area, session);
     }
@@ -81,6 +87,9 @@ pub(super) fn screen(frame: &mut Frame<'_>, session: &Session, running: bool) ->
     }
     if let Some(notice) = session.notice().filter(|s| !s.is_empty()) {
         bottom(frame, &mut area, &sanitize(notice), p.orange.bold());
+    }
+    if diff(frame, &mut area, session) {
+        return Window::empty();
     }
     if let Some((draft, focus)) = session.draft() {
         return draft::screen(
@@ -95,6 +104,75 @@ pub(super) fn screen(frame: &mut Frame<'_>, session: &Session, running: bool) ->
     }
     queue::screen(frame, session, area);
     Window::empty()
+}
+
+fn diff(frame: &mut Frame<'_>, area: &mut Rect, session: &mut Session) -> bool {
+    let p = session.skin.colors;
+    if let Some(draft) = session.displayed_draft().cloned()
+        && let Some(view) = session.viewer.as_mut()
+    {
+        let dual = area.width >= 110 && !(view.active && view.paired);
+        if dual || view.active {
+            let left = if dual { area.width.min(160) * 2 / 5 } else { 0 };
+            if view.active && !dual && area.height > 1 {
+                let alert = if draft.diff_truncated {
+                    "TRUNCATED  "
+                } else {
+                    ""
+                };
+                let fresh = sanitize(&draft.freshness);
+                let (text, style) = if fresh.starts_with("current:") && !draft.diff_truncated {
+                    (fresh, p.teal)
+                } else {
+                    let head = sanitize(&draft.head);
+                    let details = fresh.strip_prefix("stale: ").unwrap_or(&fresh);
+                    let status = if fresh.starts_with("stale:") {
+                        "stale: "
+                    } else {
+                        ""
+                    };
+                    (
+                        format!("{alert}{status}reviewed {head:.12}  /  {details}"),
+                        p.orange.bold(),
+                    )
+                };
+                frame.render_widget(
+                    Paragraph::new(text).style(style),
+                    Rect { height: 1, ..*area },
+                );
+                area.y += 1;
+                area.height -= 1;
+            }
+            let mut right = *area;
+            if dual {
+                right.x += left + 1;
+                right.width -= left + 1;
+                let border = vec![ratatui::text::Line::raw("|"); usize::from(area.height)];
+                frame.render_widget(
+                    Paragraph::new(border).style(p.muted),
+                    Rect {
+                        x: area.x + left,
+                        width: 1,
+                        ..*area
+                    },
+                );
+            }
+            if !view.active && view.agent().is_none() && !draft.findings.is_empty() {
+                frame.render_widget(
+                    Paragraph::new("No diff anchor selected.\nTab to browse the patch.")
+                        .style(p.muted),
+                    right,
+                );
+            } else {
+                view.screen(frame, right, &draft, session.skin);
+            }
+            if !dual {
+                return true;
+            }
+            area.width = left;
+        }
+    }
+    false
 }
 
 fn bottom(frame: &mut Frame<'_>, area: &mut Rect, text: &str, style: Style) {

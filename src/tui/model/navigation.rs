@@ -25,6 +25,9 @@ impl Session {
             }
             return Ok(true);
         }
+        if self.diff_key(key.code) {
+            return Ok(true);
+        }
         match key.code {
             KeyCode::Char('/') if !self.on_draft() => {
                 self.search = Some(super::super::search::Search::default());

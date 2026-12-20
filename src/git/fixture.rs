@@ -52,6 +52,26 @@ pub(super) fn script(path: &Path, body: &str) {
     fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
+pub(crate) fn viewer_sample(dir: &Path) -> (String, String) {
+    std::fs::create_dir_all(dir).unwrap();
+    git(dir, &["init", "-q"]);
+    let commit = |value: &str| {
+        let contents = format!(
+            "start\n{}{value}\n{}end\n",
+            "number\n".repeat(19),
+            "more\n".repeat(20)
+        );
+        std::fs::write(dir.join("a[1].txt"), contents).unwrap();
+        git(dir, &["add", "-A"]);
+        git(dir, &["commit", "-q", "-m", value]);
+        git(dir, &["rev-parse", "HEAD"])
+    };
+    let base = commit("old value");
+    let head = commit("new value");
+    commit("moved");
+    (base, head)
+}
+
 pub(super) fn upstream(root: &Path) -> Upstream {
     let (origin, work) = (root.join("up.git"), root.join("up-work"));
     for dir in [&origin, &work] {

@@ -32,7 +32,14 @@ pub(super) async fn entry(
     commit: &str,
     path: &str,
 ) -> Result<Option<TreeEntry>, Error> {
-    let args = ["ls-tree", "--long", commit, "--", path];
+    let args = [
+        "--literal-pathspecs",
+        "ls-tree",
+        "--long",
+        commit,
+        "--",
+        path,
+    ];
     let listing = GitCli::text(git.command(Some(repo), args)).await?;
     Ok(listing.lines().next().and_then(parse))
 }

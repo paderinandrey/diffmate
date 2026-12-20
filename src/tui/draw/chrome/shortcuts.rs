@@ -31,8 +31,15 @@ pub(super) fn queue(skin: Skin, session: &Session) -> String {
     keys
 }
 
-pub(super) fn draft(skin: Skin, draft: &DraftView, focus: usize) -> String {
+pub(super) fn draft(session: &Session, draft: &DraftView, focus: usize) -> String {
+    let skin = session.skin;
+    if session.in_diff() {
+        return " Tab findings   , . file   v layout   g threads   Enter fold   Space context   O editor\n k keep   d drop   e edit   [ ] undecided   p preview   ? help".into();
+    }
     let mut keys = String::from(" ");
+    if session.viewer.is_some() {
+        keys.push_str("Tab diff   ");
+    }
     if draft.findings.len() + usize::from(draft.limitation.is_some()) + draft.future.len() > 1 {
         keys.push_str(arrows(skin));
         keys.push_str(" move   ");

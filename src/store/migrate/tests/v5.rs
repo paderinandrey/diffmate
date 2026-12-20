@@ -99,6 +99,23 @@ async fn null_line_findings_become_thread_status_none() {
 }
 
 #[tokio::test]
+async fn version_six_preserves_older_drafts_without_fabricating_a_patch() {
+    let (_tmp, paths) = version_four(DRAFT);
+    let conn = Connection::open(paths.db()).unwrap();
+    conn.execute_batch(include_str!("../../migrate_v5.sql"))
+        .unwrap();
+    conn.execute_batch(include_str!("../../migrate_v6.sql"))
+        .unwrap();
+    conn.pragma_update(None, "user_version", 6).unwrap();
+    drop(conn);
+    let store = Store::open(&paths).await.unwrap();
+    assert!(backed_up(&paths, 6));
+    assert!(store.patch(1).await.unwrap().is_none());
+    assert_eq!(store.displayed_draft(1).await.id, 1);
+    assert_eq!(version(&Connection::open(paths.db()).unwrap()), 7);
+}
+
+#[tokio::test]
 async fn version_five_upgrade_does_not_assume_that_untracked_means_closed() {
     let (_tmp, paths) = version_four(DRAFT);
     let conn = Connection::open(paths.db()).unwrap();
