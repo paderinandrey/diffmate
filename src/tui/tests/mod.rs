@@ -1,4 +1,5 @@
 mod actions;
+mod appearance;
 mod cancel;
 mod confirm_draft;
 mod confirm_offer;
@@ -14,8 +15,11 @@ pub(super) mod fake;
 mod fixture;
 mod focus;
 mod hang;
+mod motion;
+mod navigation;
 mod outcomes;
 mod preflight;
+mod preview;
 mod procs;
 mod publish;
 mod queue;
