@@ -2,6 +2,8 @@
 
 ## Milestones
 
+- **v1.1 Interactive Review** — [Phase 6](phases/06-interactive-review/06-01-PLAN.md) · [Local verification](phases/06-interactive-review/06-01-SUMMARY.md)
+
 - ✅ **v1.0 SPEC** — Phases 1-5 (shipped 2026-11-14)
 
 ## Phases
