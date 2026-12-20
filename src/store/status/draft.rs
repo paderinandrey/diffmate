@@ -81,17 +81,6 @@ impl Store {
         self.latest_draft(target).await.unwrap().unwrap().into()
     }
 
-    pub async fn latest_result_draft(&self, target: TargetId) -> Result<Option<i64>, Error> {
-        self.call(move |conn| {
-            let sql = format!(
-                "SELECT d.id FROM targets t JOIN drafts d ON d.run_id = {} WHERE t.id = ?1",
-                super::LAST_RESULT
-            );
-            conn.query_row(&sql, [target], |row| row.get(0)).optional()
-        })
-        .await
-    }
-
     pub async fn latest_draft(&self, target: TargetId) -> Result<Option<DraftView>, Error> {
         let now = crate::store::now_ms();
         self.call(move |conn| {

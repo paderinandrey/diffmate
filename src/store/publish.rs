@@ -8,6 +8,7 @@ mod save;
 mod sync;
 
 pub(crate) use cancel::{CancelQueued, Gate};
+pub(crate) use confirm::Reconfirmed;
 pub(crate) use sync::insert as insert_sync_job;
 
 use super::Store;
@@ -84,10 +85,15 @@ impl Store {
             .await
     }
 
-    pub async fn reconfirm(&self, publication_id: &str, new_sha: &str) -> Result<bool, Error> {
+    pub async fn reconfirm(
+        &self,
+        publication_id: &str,
+        new_sha: &str,
+        queue: Option<(i64, i64)>,
+    ) -> Result<Reconfirmed, Error> {
         let publication_id = publication_id.to_string();
         let new_sha = new_sha.to_string();
-        self.call(move |conn| confirm::reconfirm(conn, &publication_id, &new_sha))
+        self.call(move |conn| confirm::reconfirm(conn, &publication_id, &new_sha, queue))
             .await
     }
 

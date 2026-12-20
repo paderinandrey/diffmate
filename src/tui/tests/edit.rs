@@ -66,7 +66,7 @@ async fn stale_editor_saves_preserve_the_other_sessions_changes() {
         let notice = session.notice().unwrap();
         assert!(notice.contains("changed"));
         let path = notice.split_once("Your edit is in ").unwrap().1;
-        let text = std::fs::read_to_string(path).unwrap();
+        let text = tokio::fs::read_to_string(path).await.unwrap();
         assert!(text.contains(if note { "fresh note" } else { "fresh body" }));
         let draft = session.draft().unwrap().0;
         assert_eq!(draft.findings[0].title, "concurrent");

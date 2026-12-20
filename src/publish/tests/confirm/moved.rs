@@ -41,7 +41,10 @@ async fn head_moved_needs_confirmation() {
     );
     let before = cell::<String>(&store, "SELECT snapshot FROM publications").await;
     let id = cell::<String>(&store, "SELECT id FROM publications").await;
-    store.reconfirm(&id, LIVE).await.unwrap();
+    assert_eq!(
+        store.reconfirm(&id, LIVE, None).await.unwrap(),
+        crate::store::publish::Reconfirmed::Queued
+    );
     assert_eq!(pair(&store).await, ("pending".into(), "queued".into()));
     assert_eq!(
         cell::<String>(&store, "SELECT confirmed_sha FROM publications").await,

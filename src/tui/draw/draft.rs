@@ -25,11 +25,12 @@ pub(super) fn screen(
         area.height -= 1;
     }
     if area.height > 0 {
-        let revision = format!(
-            "Reviewed {:.12}  ·  {}",
-            sanitize(&draft.head),
-            sanitize(&draft.freshness)
-        );
+        let head = sanitize(&draft.head);
+        let freshness = sanitize(&draft.freshness);
+        let revision = match freshness.strip_prefix("stale: ") {
+            Some(details) => format!("stale: reviewed {head:.12}  ·  {details}"),
+            None => format!("Reviewed {head:.12}  ·  {freshness}"),
+        };
         let lines = super::wrapped(&revision, area.width, 1 + u16::from(area.height >= 6));
         let height = u16::try_from(lines.height()).unwrap_or(1);
         frame.render_widget(Paragraph::new(lines), Rect { height, ..area });

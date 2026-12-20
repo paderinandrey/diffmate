@@ -41,6 +41,18 @@ pub(super) async fn frame(store: &Store, keys: &[KeyCode], height: u16) -> (Stri
 }
 
 #[tokio::test]
+async fn a_short_narrow_draft_keeps_the_stale_status_and_reviewed_commit_visible() {
+    let (_tmp, store) = open().await;
+    seed(&store, 1).await;
+    store.set_known_head(1, &"b".repeat(40)).await.unwrap();
+    let drawn = run_scripted(&store, &[key(KeyCode::Enter)], TestBackend::new(30, 4))
+        .await
+        .unwrap();
+    let text = text_of(&drawn);
+    assert!(text.contains("stale: reviewed 0123456789ab"), "{text}");
+}
+
+#[tokio::test]
 async fn a_truncated_diff_is_visible_even_with_no_findings_or_limitation() {
     let (_tmp, store) = open().await;
     seed(&store, 1).await;

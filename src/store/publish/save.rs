@@ -13,6 +13,7 @@ pub(super) fn snapshot(event: &str, draft: &Draft, findings: &[DraftFinding]) ->
     let limitation = draft.limitation.as_deref().filter(|_| draft.included);
     json!({
         "event": event,
+        "latest_draft_id": draft.latest_draft_id,
         "findings": kept,
         "limitation": limitation,
         "future_improvements": draft.future,

@@ -7,7 +7,7 @@ use crate::gh::Gh;
 use crate::git::Git;
 use crate::paths::Paths;
 use crate::store::Store;
-use crate::store::publish::ConfirmError;
+use crate::store::publish::{ConfirmError, Reconfirmed};
 use crate::store::status::DraftView;
 use std::sync::Arc;
 
@@ -137,13 +137,25 @@ async fn resume<H: Gh, G: Git>(
     if matches!(mode, Mode::Off) {
         return Ok(false);
     }
-    if replaced(session, store, draft).await? {
-        return Ok(false);
-    }
-    if !store.reconfirm(id, sha).await? {
-        session.already_handled();
-        session.reload_rows(store).await?;
-        return Ok(false);
+    let queue = match (session.draft_id(), session.selected_target()) {
+        (Some(open), _) if open == draft => None,
+        (None, Some(target)) => Some((target, draft)),
+        _ => {
+            session.set_notice("the open draft changed".into());
+            return Ok(false);
+        }
+    };
+    match store.reconfirm(id, sha, queue).await? {
+        Reconfirmed::Queued => {}
+        Reconfirmed::Changed => {
+            session.set_notice("the open draft changed".into());
+            return Ok(false);
+        }
+        Reconfirmed::AlreadyHandled => {
+            session.already_handled();
+            session.reload_rows(store).await?;
+            return Ok(false);
+        }
     }
     if drive_until_quit(session, store, mode, reader).await? {
         return Ok(true);
@@ -231,20 +243,6 @@ async fn drive_until_quit<H: Gh, G: Git>(
         super::Turn::Quit => Ok(true),
         super::Turn::Finished(_) => Ok(false),
     }
-}
-
-async fn replaced(session: &mut Session, store: &Store, draft: i64) -> Result<bool, Error> {
-    if session.draft_id() == Some(draft) {
-        return Ok(false);
-    }
-    if session.draft_id().is_none()
-        && let Some(target) = session.selected_target()
-        && store.latest_result_draft(target).await? == Some(draft)
-    {
-        return Ok(false);
-    }
-    session.set_notice("the open draft changed".to_string());
-    Ok(true)
 }
 
 fn refusal(error: &ConfirmError) -> String {
