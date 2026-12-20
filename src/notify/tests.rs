@@ -49,11 +49,19 @@ fn requeued() -> JobEnd {
 #[test]
 fn ready_and_give_up_titles_are_fixed() {
     assert_eq!(
-        script::display(&ready("o/r#1")),
+        script::display(&ready("o/r#1"), true),
+        "display notification \"o/r#1\" with title \"✅ diffmate: draft ready\""
+    );
+    assert_eq!(
+        script::display(&gave_up("o/r#1", "boom"), true),
+        "display notification \"o/r#1: boom\" with title \"❌ diffmate: review failed\""
+    );
+    assert_eq!(
+        script::display(&ready("o/r#1"), false),
         "display notification \"o/r#1\" with title \"diffmate: draft ready\""
     );
     assert_eq!(
-        script::display(&gave_up("o/r#1", "boom")),
+        script::display(&gave_up("o/r#1", "boom"), false),
         "display notification \"o/r#1: boom\" with title \"diffmate: review failed\""
     );
 }
@@ -61,7 +69,7 @@ fn ready_and_give_up_titles_are_fixed() {
 #[test]
 fn a_quote_newline_or_backslash_cannot_break_the_script() {
     let notice = gave_up("o/r#1", "say \"x\"\r\n\\next\u{202E}\u{2028}tail");
-    let script = script::display(&notice);
+    let script = script::display(&notice, false);
     assert_eq!(script.lines().count(), 1);
     assert!(!script.contains('\n'));
     assert!(!script.contains('\u{202E}'));

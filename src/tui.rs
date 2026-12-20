@@ -7,10 +7,13 @@ mod keys;
 use input::Captured;
 mod model;
 mod open;
+mod panel;
 mod post;
 mod reader;
 mod runner;
+mod search;
 mod spawn;
+mod style;
 
 #[cfg(test)]
 mod tests;
@@ -66,6 +69,7 @@ async fn show(config: &AppConfig) -> Result<(), Error> {
     let _restore = Restore;
     let mut signals = crate::review::signals::Signals::new()?;
     let mut session = Session::load(&store).await?;
+    session.skin = style::Skin::new(config.settings.appearance, &config.env);
     let editor = config
         .env
         .get("EDITOR")
@@ -106,7 +110,8 @@ async fn show(config: &AppConfig) -> Result<(), Error> {
                         .map_err(Error::io("clear the terminal"))?;
                 }
                 paint(&mut session, false)?;
-                match finish_or_quit(service(&mut session, &store, &mode), &mut keys).await? {
+                let input = keys::WaitingKeys::for_session(&session);
+                match wait_for_work(service(&mut session, &store, &mode), &mut keys, input).await? {
                     Turn::Quit => return Ok(()),
                     Turn::Finished(mut queued) => {
                         take_ready(&mut keys, &mut queued)?;
@@ -160,6 +165,8 @@ async fn service<H: crate::gh::Gh, G: crate::git::Git>(
     }
     runner::drive(session, store, mode).await?;
     session.reload_rows(store).await?;
+    session.watching =
+        crate::lock::holder(session.lock_path()).await == Some(crate::lock::Role::Watch);
     session.reload(store).await?;
     follow::refresh(session, store).await
 }
@@ -177,6 +184,9 @@ async fn apply<H: crate::gh::Gh, G: crate::git::Git>(
     reader: Option<LiveReader<'_>>,
 ) -> Result<bool, Error> {
     session.clear_notice();
+    if session.navigate(key)? {
+        return Ok(false);
+    }
     match keys::on_key(session, key) {
         keys::Command::Quit => Ok(true),
         keys::Command::Open => {
@@ -298,6 +308,14 @@ async fn finish_or_quit<F>(
 where
     F: std::future::Future<Output = Result<(), Error>>,
 {
+    wait_for_work(work, keys, keys::WaitingKeys::Commands).await
+}
+
+async fn wait_for_work(
+    work: impl std::future::Future<Output = Result<(), Error>>,
+    keys: &mut tokio::sync::mpsc::Receiver<Result<Option<Captured>, Error>>,
+    mut input: keys::WaitingKeys,
+) -> Result<Turn, Error> {
     tokio::pin!(work);
     let mut queued = Vec::new();
     loop {
@@ -309,7 +327,7 @@ where
             }
             incoming = keys.recv() => {
                 if let Some(key) = incoming.ok_or_else(key_stopped)?? {
-                    if keys::quits(&key.key) {
+                    if input.quit_now(&key.key) {
                         return Ok(Turn::Quit);
                     }
                     queued.push(key);
@@ -317,6 +335,32 @@ where
             }
         }
     }
+}
+
+async fn animate<T>(
+    session: &mut Session,
+    paint: Option<&runner::PaintRunner<'_>>,
+    running: bool,
+    work: impl std::future::Future<Output = Result<T, Error>>,
+) -> Result<T, Error> {
+    let Some(paint) = paint.filter(|_| session.skin.animations) else {
+        return work.await;
+    };
+    let active = running
+        || (!session.on_draft()
+            && session.panel.is_none()
+            && session.search.is_none()
+            && !session.confirming()
+            && session.rows.iter().any(|r| r.activity.is_some()));
+    tokio::pin!(work);
+    while active || session.flashing() {
+        tokio::select! {
+            biased;
+            done = &mut work => return done,
+            () = tokio::time::sleep(style::FRAME) => paint(session, running)?,
+        }
+    }
+    work.await
 }
 
 async fn drive_queued<H: crate::gh::Gh, G: crate::git::Git>(
@@ -327,7 +371,13 @@ async fn drive_queued<H: crate::gh::Gh, G: crate::git::Git>(
     mut reader: Option<LiveReader<'_>>,
 ) -> Result<bool, Error> {
     if queued.is_empty() {
-        if let Some(key) = next_ready(&mut reader).await? {
+        let paint = match mode {
+            post::Mode::On { paint_runner, .. } => *paint_runner,
+            post::Mode::Off => None,
+        };
+        let next = next_ready(&mut reader);
+        let incoming = animate(session, paint, false, next).await?;
+        if let Some(key) = incoming {
             return dispatch(session, store, mode, key, reader).await;
         }
         return Ok(false);
@@ -347,13 +397,15 @@ async fn dispatch<H: crate::gh::Gh, G: crate::git::Git>(
     key: Captured,
     reader: Option<LiveReader<'_>>,
 ) -> Result<bool, Error> {
-    if keys::quits(&key.key) {
+    let mut input = keys::WaitingKeys::for_session(session);
+    if input.quit_now(&key.key) {
         return Ok(true);
     }
-    if !session
-        .presented
-        .as_ref()
-        .is_some_and(|shown| shown.accepts(session, &key))
+    if !matches!(input, keys::WaitingKeys::Search)
+        && !session
+            .presented
+            .as_ref()
+            .is_some_and(|shown| shown.accepts(session, &key))
     {
         let message = if session.confirming() {
             "the confirmation changed; choose again"

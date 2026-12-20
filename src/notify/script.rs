@@ -4,13 +4,14 @@ use crate::render::sanitize;
 const READY_TITLE: &str = "diffmate: draft ready";
 const FAILED_TITLE: &str = "diffmate: review failed";
 
-pub(super) fn display(notice: &Notice) -> String {
-    let (title, body) = match notice {
-        Notice::Ready { label } => (READY_TITLE, label.clone()),
-        Notice::GaveUp { label, reason } => (FAILED_TITLE, format!("{label}: {reason}")),
+pub(super) fn display(notice: &Notice, emoji: bool) -> String {
+    let (symbol, title, body) = match notice {
+        Notice::Ready { label } => ("✅ ", READY_TITLE, label.clone()),
+        Notice::GaveUp { label, reason } => ("❌ ", FAILED_TITLE, format!("{label}: {reason}")),
     };
+    let prefix = if emoji { symbol } else { "" };
     format!(
-        "display notification \"{}\" with title \"{}\"",
+        "display notification \"{}\" with title \"{prefix}{}\"",
         escape(&body),
         escape(title)
     )

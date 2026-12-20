@@ -1,24 +1,33 @@
 use super::Outcome;
 use super::rows::Draft;
-use crate::store::status::DraftFinding;
+use crate::store::status::{DraftFinding, DraftView};
 use rusqlite::{Transaction, params};
 use serde_json::{Value, json};
 
 pub(super) fn snapshot(event: &str, draft: &Draft, findings: &[DraftFinding]) -> String {
+    let limitation = draft.limitation.as_deref().filter(|_| draft.included);
+    let mut value = content(findings, limitation, &draft.future);
+    value["event"] = json!(event);
+    value["latest_draft_id"] = json!(draft.latest_draft_id);
+    value.to_string()
+}
+
+pub(crate) fn preview_content(draft: &DraftView) -> String {
+    let limitation = draft.limitation.as_deref().filter(|_| draft.included);
+    content(&draft.findings, limitation, &draft.future).to_string()
+}
+
+fn content(findings: &[DraftFinding], limitation: Option<&str>, future: &[String]) -> Value {
     let kept: Vec<Value> = findings
         .iter()
         .filter(|finding| matches!(finding.decision.as_str(), "kept" | "edited"))
         .map(finding_json)
         .collect();
-    let limitation = draft.limitation.as_deref().filter(|_| draft.included);
     json!({
-        "event": event,
-        "latest_draft_id": draft.latest_draft_id,
         "findings": kept,
         "limitation": limitation,
-        "future_improvements": draft.future,
+        "future_improvements": future,
     })
-    .to_string()
 }
 
 fn finding_json(finding: &DraftFinding) -> Value {

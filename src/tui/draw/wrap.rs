@@ -1,6 +1,6 @@
 use unicode_width::UnicodeWidthChar;
 
-pub(super) fn lines(text: &str, width: usize) -> impl Iterator<Item = &str> {
+pub(in crate::tui) fn lines(text: &str, width: usize) -> impl Iterator<Item = &str> {
     let width = width.max(1);
     text.split('\n').flat_map(move |line| {
         let mut remaining = Some(line);

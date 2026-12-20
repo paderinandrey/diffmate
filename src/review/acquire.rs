@@ -37,7 +37,9 @@ pub(super) async fn for_job<G: Git>(
             eprintln!("{}", render::sanitize(&line));
         }
         for notice in crate::notify::recovery::notices(store, &report.jobs).await? {
-            if let Err(error) = crate::notify::deliver(&notice).await {
+            if let Err(error) =
+                crate::notify::deliver(&notice, config.settings.appearance.notification_emoji).await
+            {
                 eprintln!(
                     "notification-failed: {}",
                     render::sanitize(&error.to_string())

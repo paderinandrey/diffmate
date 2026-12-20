@@ -10,11 +10,16 @@ pub(super) struct Raw {
     debounce_seconds: Option<Spanned<i64>>,
     poll_interval_seconds: Option<Spanned<i64>>,
     max_retries: Option<Spanned<i64>>,
+    #[serde(default)]
+    appearance: super::Appearance,
 }
 
 impl Raw {
     pub fn settings(self, text: &str, path: &Path) -> Result<Settings, ConfigError> {
-        let mut settings = Settings::default();
+        let mut settings = Settings {
+            appearance: self.appearance,
+            ..Settings::default()
+        };
         for (key, value, dest, maximum) in [
             (
                 "run_timeout_minutes",

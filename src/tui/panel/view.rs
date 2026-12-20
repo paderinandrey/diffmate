@@ -1,0 +1,94 @@
+use super::Panel;
+use crate::render::sanitize;
+use crate::tui::{draw, model::Session, style::Icon};
+use ratatui::{Frame, layout::Rect, style::Style, widgets::Paragraph};
+
+impl Panel {
+    pub(in crate::tui) fn screen(
+        &self,
+        frame: &mut Frame<'_>,
+        mut area: Rect,
+        session: &Session,
+    ) -> draw::Window {
+        let skin = session.skin;
+        let p = skin.colors;
+        if area.height >= 2 {
+            let title = if self.preview {
+                let label = session.rows.get(session.selected).map_or("", |r| &r.label);
+                format!(
+                    " {} Preview  /  {}  /  read only",
+                    skin.symbol(Icon::Preview),
+                    sanitize(label)
+                )
+            } else {
+                format!(" {} Keyboard shortcuts", skin.symbol(Icon::Help))
+            };
+            bar(frame, &mut area, title, p.panel.patch(p.accent).bold());
+        }
+        if self.preview
+            && let Some((draft, _)) = session.draft()
+        {
+            if draft.diff_truncated && area.height > 1 {
+                bar(
+                    frame,
+                    &mut area,
+                    draw::DIFF_WARNING.to_owned(),
+                    p.orange.bold(),
+                );
+            }
+            if area.height >= 4 {
+                bar(
+                    frame,
+                    &mut area,
+                    if draft.freshness.starts_with("current:") {
+                        sanitize(&draft.freshness)
+                    } else {
+                        format!(
+                            "{}  /  reviewed {:.12}",
+                            sanitize(&draft.freshness),
+                            sanitize(&draft.head)
+                        )
+                    },
+                    if draft.freshness.starts_with("stale:") {
+                        p.orange.bold()
+                    } else {
+                        p.muted
+                    },
+                );
+            }
+        }
+        let width = usize::from(area.width);
+        let footer = u16::from(area.height >= 3);
+        area.height -= footer;
+        let height = usize::from(area.height);
+        let total = self.rows(width).count();
+        let offset = self.offset.min(total.saturating_sub(height));
+        let visible: Vec<_> = self.rows(width).skip(offset).take(height).collect();
+        frame.render_widget(Paragraph::new(visible), area);
+        if footer != 0 {
+            let line = format!(
+                " Esc back   {}/{}   PgUp PgDn scroll",
+                (offset + height).min(total),
+                total
+            );
+            frame.render_widget(
+                Paragraph::new(line).style(p.panel.patch(p.teal)),
+                Rect {
+                    y: area.bottom(),
+                    height: 1,
+                    ..area
+                },
+            );
+        }
+        draw::Window { width, height }
+    }
+}
+
+fn bar(frame: &mut Frame<'_>, area: &mut Rect, text: String, style: Style) {
+    frame.render_widget(
+        Paragraph::new(text).style(style),
+        Rect { height: 1, ..*area },
+    );
+    area.y += 1;
+    area.height -= 1;
+}

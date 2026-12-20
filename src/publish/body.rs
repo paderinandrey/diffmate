@@ -6,25 +6,50 @@ pub(super) fn from_snapshot(
     snapshot: &str,
     publication_id: &str,
 ) -> Result<(String, Vec<InlineComment>), Error> {
+    let review = compose(snapshot, Some(publication_id))?;
+    Ok((review.body, review.comments))
+}
+
+pub(crate) struct Preview {
+    pub body: String,
+    pub comments: Vec<InlineComment>,
+    pub general: usize,
+}
+
+pub(crate) fn preview(draft: &crate::store::status::DraftView) -> Result<Preview, Error> {
+    let content = crate::store::publish::preview_content(draft);
+    compose(&content, None)
+}
+
+fn compose(snapshot: &str, publication_id: Option<&str>) -> Result<Preview, Error> {
     let (loose, anchored, notes) = super::checks::payload(snapshot)?;
-    let comments = anchored.into_iter().map(comment).collect();
-    Ok((text(&loose, &notes, publication_id), comments))
+    let comments = anchored
+        .into_iter()
+        .map(|finding| comment(finding, publication_id.is_some()))
+        .collect();
+    Ok(Preview {
+        body: text(&loose, &notes, publication_id),
+        general: loose.len(),
+        comments,
+    })
 }
 
-pub(super) fn inline(id: &str, title: &str, body: &str) -> String {
-    format!("{title}\n\n{body}\n\n<!-- diffmate:finding={id} -->")
-}
-
-fn comment(finding: Anchored) -> InlineComment {
+fn comment(finding: Anchored, with_marker: bool) -> InlineComment {
+    let mut body = format!("{}\n\n{}", finding.title, finding.body);
+    if with_marker {
+        body.push_str("\n\n<!-- diffmate:finding=");
+        body.push_str(&finding.id);
+        body.push_str(" -->");
+    }
     InlineComment {
         path: finding.path,
         line: finding.line,
         side: finding.side,
-        body: inline(&finding.id, &finding.title, &finding.body),
+        body,
     }
 }
 
-fn text(findings: &[Unanchored], notes: &Notes, publication_id: &str) -> String {
+fn text(findings: &[Unanchored], notes: &Notes, publication_id: Option<&str>) -> String {
     let mut parts = Vec::new();
     for finding in findings {
         parts.push(section(finding));
@@ -41,7 +66,9 @@ fn text(findings: &[Unanchored], notes: &Notes, publication_id: &str) -> String 
         }
         parts.push(section);
     }
-    parts.push(format!("<!-- diffmate:publication={publication_id} -->"));
+    if let Some(id) = publication_id {
+        parts.push(format!("<!-- diffmate:publication={id} -->"));
+    }
     parts.join("\n\n")
 }
 

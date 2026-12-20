@@ -29,13 +29,43 @@ pub(super) enum Command {
 }
 
 pub(super) fn quits(key: &KeyEvent) -> bool {
-    if key.modifiers.contains(KeyModifiers::CONTROL) && matches!(key.code, KeyCode::Char('c' | 'C'))
-    {
-        return true;
+    WaitingKeys::Commands.quit_now(key)
+}
+
+pub(super) enum WaitingKeys {
+    Commands,
+    Queue,
+    Search,
+}
+
+impl WaitingKeys {
+    pub fn for_session(session: &Session) -> Self {
+        if session.on_draft() || session.confirming() || session.panel.is_some() {
+            Self::Commands
+        } else if session.search.is_some() {
+            Self::Search
+        } else {
+            Self::Queue
+        }
     }
-    !key.modifiers
-        .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT | KeyModifiers::SUPER)
-        && matches!(key.code, KeyCode::Char('q'))
+
+    pub fn quit_now(&mut self, key: &KeyEvent) -> bool {
+        if key.modifiers.contains(KeyModifiers::CONTROL)
+            && matches!(key.code, KeyCode::Char('c' | 'C'))
+        {
+            return true;
+        }
+        if key
+            .modifiers
+            .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT | KeyModifiers::SUPER)
+        {
+            return false;
+        }
+        if matches!(self, Self::Queue) && key.code == KeyCode::Char('/') {
+            *self = Self::Search;
+        }
+        !matches!(self, Self::Search) && key.code == KeyCode::Char('q')
+    }
 }
 
 pub(super) fn on_key(session: &Session, key: KeyEvent) -> Command {

@@ -41,7 +41,7 @@ impl Publication {
 }
 
 pub(super) async fn refresh(session: &mut Session, store: &Store) -> Result<(), Error> {
-    if session.confirming() {
+    if session.confirming() || session.panel.is_some() || session.search.is_some() {
         return Ok(());
     }
     let Some(row) = session.rows.get(session.selected) else {
@@ -49,7 +49,7 @@ pub(super) async fn refresh(session: &mut Session, store: &Store) -> Result<(), 
     };
     let target = row.target_id;
     let draft = session.draft_id();
-    let publication = row::load(store, target, draft).await?;
+    let publication = row::load(store, target, draft.or(row.draft_id)).await?;
     let Some(p) = publication else {
         session.publication = None;
         return Ok(());
