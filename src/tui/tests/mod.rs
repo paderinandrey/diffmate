@@ -23,6 +23,7 @@ mod preview;
 mod procs;
 mod publish;
 mod queue;
+mod queue_status;
 mod recover;
 mod recover_idle;
 mod recover_lock;

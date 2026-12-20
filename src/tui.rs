@@ -110,10 +110,8 @@ async fn show(config: &AppConfig) -> Result<(), Error> {
                         .map_err(Error::io("clear the terminal"))?;
                 }
                 paint(&mut session, false)?;
-                let searching = session.search.is_some();
-                match wait_for_work(service(&mut session, &store, &mode), &mut keys, searching)
-                    .await?
-                {
+                let input = keys::WaitingKeys::for_session(&session);
+                match wait_for_work(service(&mut session, &store, &mode), &mut keys, input).await? {
                     Turn::Quit => return Ok(()),
                     Turn::Finished(mut queued) => {
                         take_ready(&mut keys, &mut queued)?;
@@ -310,13 +308,13 @@ async fn finish_or_quit<F>(
 where
     F: std::future::Future<Output = Result<(), Error>>,
 {
-    wait_for_work(work, keys, false).await
+    wait_for_work(work, keys, keys::WaitingKeys::Commands).await
 }
 
 async fn wait_for_work(
     work: impl std::future::Future<Output = Result<(), Error>>,
     keys: &mut tokio::sync::mpsc::Receiver<Result<Option<Captured>, Error>>,
-    searching: bool,
+    mut input: keys::WaitingKeys,
 ) -> Result<Turn, Error> {
     tokio::pin!(work);
     let mut queued = Vec::new();
@@ -329,7 +327,7 @@ async fn wait_for_work(
             }
             incoming = keys.recv() => {
                 if let Some(key) = incoming.ok_or_else(key_stopped)?? {
-                    if keys::quits_during(&key.key, searching) {
+                    if input.quit_now(&key.key) {
                         return Ok(Turn::Quit);
                     }
                     queued.push(key);
@@ -399,11 +397,11 @@ async fn dispatch<H: crate::gh::Gh, G: crate::git::Git>(
     key: Captured,
     reader: Option<LiveReader<'_>>,
 ) -> Result<bool, Error> {
-    if keys::quits_during(&key.key, session.search.is_some()) {
+    let mut input = keys::WaitingKeys::for_session(session);
+    if input.quit_now(&key.key) {
         return Ok(true);
     }
-    let entering_query = session.search.is_some() && !session.confirming();
-    if !entering_query
+    if !matches!(input, keys::WaitingKeys::Search)
         && !session
             .presented
             .as_ref()

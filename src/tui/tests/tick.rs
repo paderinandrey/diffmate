@@ -29,3 +29,58 @@ async fn a_tick_keeps_the_service_running() {
     assert_eq!(queued.len(), 1);
     assert!(matches!(queued[0].key.code, KeyCode::Char('j')));
 }
+
+#[tokio::test]
+async fn a_buffered_query_keeps_q_as_text_while_the_service_is_busy() {
+    use super::queue::{open, seed};
+    use crate::tui::{Turn, drive_queued, idle, model::Session, wait_for_work};
+    use ratatui::{Terminal, backend::TestBackend};
+
+    let (_dir, store) = open().await;
+    let mut session = Session::load(&store).await.unwrap();
+    session.note_window(80, 12);
+    let (tx, mut keys) = tokio::sync::mpsc::channel(8);
+    for ch in "/query".chars() {
+        tx.try_send(Ok(Some(key(KeyCode::Char(ch)).into())))
+            .unwrap();
+    }
+    let work = async {
+        let _drained = tx.reserve_many(tx.max_capacity()).await.unwrap();
+        Ok(())
+    };
+    let input = crate::tui::keys::WaitingKeys::for_session(&session);
+    let Turn::Finished(queued) = wait_for_work(work, &mut keys, input).await.unwrap() else {
+        panic!("q in a pending search quit the TUI");
+    };
+    assert_eq!(queued.len(), 6);
+    seed(&store, 1).await;
+    session.reload_rows(&store).await.unwrap();
+    session.note_window(80, 12);
+    assert!(
+        !drive_queued(&mut session, &store, &idle(), queued, None)
+            .await
+            .unwrap()
+    );
+    let mut terminal = Terminal::new(TestBackend::new(80, 12)).unwrap();
+    crate::tui::draw_scripted(&mut terminal, &mut session);
+    let text = terminal.backend().to_string();
+    assert!(text.contains("/ query_"), "{text}");
+}
+
+#[tokio::test]
+async fn ctrl_c_still_interrupts_work_after_a_buffered_slash() {
+    use crate::tui::{Turn, keys::WaitingKeys, wait_for_work};
+    use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
+
+    let (tx, mut keys) = tokio::sync::mpsc::channel(3);
+    let interrupt = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
+    for event in [key(KeyCode::Char('/')), key(KeyCode::Char('q')), interrupt] {
+        tx.try_send(Ok(Some(event.into()))).unwrap();
+    }
+    drop(tx);
+    let turn = wait_for_work(std::future::pending(), &mut keys, WaitingKeys::Queue)
+        .await
+        .unwrap();
+    assert!(matches!(turn, Turn::Quit));
+    assert_eq!(keys.len(), 0);
+}

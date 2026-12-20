@@ -4,10 +4,19 @@ use crate::pr_url::PrRef;
 use crate::status::freshness;
 use crate::store::{Store, TargetId, now_ms};
 
+pub(super) const COLUMNS: &str = ",
+    (SELECT count(*) FROM findings WHERE run_id = picked.id AND severity = 'high'),
+    (SELECT count(*) FROM findings WHERE run_id = picked.id AND severity = 'medium'),
+    (SELECT count(*) FROM findings WHERE run_id = picked.id AND severity = 'low'),
+    (SELECT kind FROM jobs WHERE target_id = t.id AND state = 'running'
+     ORDER BY (kind = 'review') DESC, id LIMIT 1),
+    picked_draft.id";
+
 pub(crate) struct QueueRow {
     pub label: String,
     pub severity: [i64; 3],
     pub activity: Option<String>,
+    pub draft_id: Option<i64>,
     pub tracking: String,
     pub latest: String,
     pub freshness: String,
@@ -55,6 +64,7 @@ fn queue_row(
     Ok(QueueRow {
         severity: [row.get(21)?, row.get(22)?, row.get(23)?],
         activity: row.get(24)?,
+        draft_id: row.get(25)?,
         label: target.label,
         tracking: target.tracking,
         latest: target.latest,
@@ -69,14 +79,14 @@ impl Store {
     pub async fn queue_rows(&self) -> Result<Vec<QueueRow>, Error> {
         let now = now_ms();
         self.call(move |conn| {
-            let extra = ", (SELECT count(*) FROM findings WHERE run_id = picked.id AND severity = 'high'),
-                         (SELECT count(*) FROM findings WHERE run_id = picked.id AND severity = 'medium'),
-                         (SELECT count(*) FROM findings WHERE run_id = picked.id AND severity = 'low'),
-                         (SELECT kind FROM jobs WHERE target_id = t.id AND state = 'running'
-                          ORDER BY kind = 'review', id LIMIT 1)";
-            let sql = format!("{} ORDER BY t.id DESC", super::status_sql(extra));
+            let sql = format!(
+                "{} ORDER BY t.id DESC",
+                super::status_sql(super::View::Queue)
+            );
             let mut statement = conn.prepare(&sql)?;
-            statement.query_map([], |row| queue_row(read_status(row)?, now, row))?.collect()
+            statement
+                .query_map([], |row| queue_row(read_status(row)?, now, row))?
+                .collect()
         })
         .await
     }

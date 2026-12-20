@@ -44,8 +44,21 @@ fn draft_run() -> String {
     )
 }
 
-fn status_sql(extra: &str) -> String {
+#[derive(Clone, Copy)]
+enum View {
+    Targets,
+    Queue,
+}
+
+fn status_sql(view: View) -> String {
     let selected = draft_run();
+    let (extra, scope) = match view {
+        View::Targets => ("", ""),
+        View::Queue => (
+            queue::COLUMNS,
+            "AND (p.draft_id = picked_draft.id OR p.state IN ('pending','sending','unknown'))",
+        ),
+    };
     format!(
         "SELECT t.owner, t.repo, t.number, t.tracking,
        j.state, j.failure_reason, r.state, r.result, r.failure_kind, r.interrupted_cause,
@@ -57,10 +70,11 @@ fn status_sql(extra: &str) -> String {
        t.id,
        (SELECT CASE WHEN p.state IN ('rejected', 'unknown') AND p.reason IS NOT NULL
                     THEN p.state || ': ' || p.reason ELSE p.state END
-        FROM publications p WHERE p.target_id = t.id
+        FROM publications p WHERE p.target_id = t.id {scope}
         ORDER BY p.created_at DESC, p.rowid DESC LIMIT 1) {extra}
     FROM targets t
     LEFT JOIN runs picked ON picked.id = {selected}
+    LEFT JOIN drafts picked_draft ON picked_draft.run_id = picked.id
     LEFT JOIN jobs j ON j.id = (SELECT max(id) FROM jobs WHERE target_id = t.id AND kind = 'review')
     LEFT JOIN runs r ON r.id = coalesce(j.result_run_id,
         (SELECT max(id) FROM runs WHERE job_id = j.id))"
@@ -110,7 +124,7 @@ pub(super) fn read_status(row: &rusqlite::Row<'_>) -> rusqlite::Result<TargetSta
 impl Store {
     pub async fn target_statuses(&self) -> Result<Vec<TargetStatus>, Error> {
         self.call(|conn| {
-            let sql = format!("{} ORDER BY t.id", status_sql(""));
+            let sql = format!("{} ORDER BY t.id", status_sql(View::Targets));
             let mut statement = conn.prepare(&sql)?;
             let rows = statement.query_map([], read_status)?;
             rows.collect()
