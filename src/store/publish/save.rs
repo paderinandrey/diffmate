@@ -81,7 +81,7 @@ pub(super) fn job(
 fn same_publication(error: &rusqlite::Error) -> bool {
     match error {
         rusqlite::Error::SqliteFailure(code, Some(detail)) => {
-            code.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE
+            code.extended_code.get() == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE
                 && detail.contains("jobs.publication_id")
         }
         _ => false,
