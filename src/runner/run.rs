@@ -60,7 +60,7 @@ pub(super) async fn review_run<G: Git, H: Gh, A: Agent>(
     };
     let mut result = outcome::store(
         store,
-        (job, run, revision),
+        (job, run, prepared.review),
         (outcome, normalized),
         warnings,
         &deps.settings,

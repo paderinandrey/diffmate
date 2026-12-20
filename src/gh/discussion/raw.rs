@@ -49,6 +49,7 @@ pub(super) fn parse(stdout: &[u8]) -> Result<Discussion, Error> {
     let mut threads = Vec::new();
     for raw in items::<_, RawThread>(pull.review_threads, &mut truncated) {
         threads.push(Thread {
+            side: raw.diff_side,
             resolved: raw.is_resolved,
             outdated: raw.is_outdated,
             path: raw.path,
@@ -57,6 +58,7 @@ pub(super) fn parse(stdout: &[u8]) -> Result<Discussion, Error> {
         });
     }
     Ok(Discussion {
+        head: pull.head_ref_oid,
         comments,
         reviews,
         threads,

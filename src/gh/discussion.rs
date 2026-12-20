@@ -9,14 +9,15 @@ use crate::proc::run_tool;
 
 const QUERY: &str = concat!(
     "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){",
-    "pullRequest(number:$number){",
+    "pullRequest(number:$number){headRefOid ",
     "comments(first:100){pageInfo{hasNextPage}nodes{author{login}body createdAt}}",
     "reviews(first:50){pageInfo{hasNextPage}nodes{author{login}state body submittedAt}}",
-    "reviewThreads(first:100){pageInfo{hasNextPage}nodes{isResolved isOutdated path line ",
+    "reviewThreads(first:100){pageInfo{hasNextPage}nodes{isResolved isOutdated path line diffSide ",
     "comments(first:50){pageInfo{hasNextPage}nodes{author{login}body createdAt}}}}",
     "}}}"
 );
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Comment {
     pub author: String,
     pub body: String,
@@ -30,7 +31,9 @@ pub(crate) struct Review {
     pub submitted_at: String,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Thread {
+    pub side: Option<String>,
     pub resolved: bool,
     pub outdated: bool,
     pub path: Option<String>,
@@ -39,6 +42,7 @@ pub(crate) struct Thread {
 }
 
 pub(crate) struct Discussion {
+    pub head: Option<String>,
     pub comments: Vec<Comment>,
     pub reviews: Vec<Review>,
     pub threads: Vec<Thread>,

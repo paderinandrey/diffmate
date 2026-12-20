@@ -40,6 +40,7 @@ pub(crate) struct ContextInputs<'a, G, H> {
 
 pub(crate) struct WrittenContext {
     pub diff_as_written: Vec<u8>,
+    pub threads: Option<crate::store::records::Threads>,
     pub previous_ids: HashSet<String>,
     pub warnings: Vec<String>,
 }
@@ -69,7 +70,8 @@ pub(crate) async fn write<G: Git, H: Gh>(
     let merge_base = inputs.revision.merge_base_sha.as_str();
     let at = (inputs.repo, merge_base);
     rules::write(inputs.git, at, inputs.dir, &mut warnings).await?;
-    let discussion = discussion::text(inputs.gh, inputs.pr).await;
+    let (discussion, threads) =
+        discussion::collect(inputs.gh, inputs.pr, &inputs.revision.head_sha).await;
     note_truncation(&mut warnings, "discussion.md", &discussion);
     put(&inputs.dir.join("discussion.md"), discussion).await?;
     let head = inputs.revision.head_sha.as_str();
@@ -80,6 +82,7 @@ pub(crate) async fn write<G: Git, H: Gh>(
     let previous_ids = previous::write(inputs.dir, inputs.store, inputs.gh, inputs.pr, ids).await?;
     Ok(WrittenContext {
         diff_as_written,
+        threads,
         previous_ids,
         warnings,
     })

@@ -38,6 +38,7 @@ async fn linked_thread_is_resolved_and_a_body_finding_stays_none() {
     };
     let run = store.insert_running_run(&job, &revision).await.unwrap();
     let draft = DraftRecord {
+        review: None,
         original_output: json!({}),
         limitation: None,
         future_improvements: vec![],

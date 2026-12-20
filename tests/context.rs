@@ -42,6 +42,38 @@ fn context_files_hold_pr_data_discussion_and_ci() {
 }
 
 #[test]
+fn the_reviewed_patch_and_thread_snapshot_survive_cleanup() {
+    let sandbox = Sandbox::new();
+    let (_, head) = with_pr(&sandbox);
+    let mut data: Value = serde_json::from_str(&helpers::discussion_json()).unwrap();
+    let pull = &mut data["data"]["repository"]["pullRequest"];
+    pull["headRefOid"] = head.into();
+    pull["reviewThreads"]["nodes"][0]["diffSide"] = "RIGHT".into();
+    sandbox.gh.route(helpers::GRAPHQL, &data.to_string());
+    sandbox.gh.route(CHECK_RUNS, &helpers::check_runs_json());
+    sandbox
+        .gh
+        .route(helpers::ANNOTATIONS, helpers::ANNOTATIONS_JSON);
+    let output = review(&sandbox);
+    assert!(output.status.success(), "{output:?}");
+    let (bytes, threads): (Vec<u8>, String) = database(&sandbox)
+        .query_row(
+            "SELECT review_patch, review_threads FROM drafts WHERE id=1",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(bytes, read(&captured(&sandbox, 0), "diff.patch").as_bytes());
+    assert!(!sandbox.cache_dir().join("runs/1/worktree").exists());
+    let saved: Value = serde_json::from_str(&threads).unwrap();
+    assert_eq!(saved["matched"], true);
+    assert_eq!(saved["items"][0]["side"], "RIGHT");
+    assert_eq!(saved["items"][0]["resolved"], true);
+    assert_eq!(saved["items"][0]["comments"][0]["author"], "bob");
+    assert_read_only(&sandbox.gh.calls());
+}
+
+#[test]
 fn annotation_pages_in_agent_context_distinguish_complete_and_truncated() {
     for (returned, total, truncated) in [(50, None, false), (51, None, true), (50, Some(51), true)]
     {

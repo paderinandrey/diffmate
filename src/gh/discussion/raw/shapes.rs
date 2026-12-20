@@ -34,6 +34,7 @@ pub(super) struct RawReview {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct RawThread {
+    pub diff_side: Option<String>,
     pub is_resolved: bool,
     pub is_outdated: bool,
     pub path: Option<String>,
@@ -44,6 +45,7 @@ pub(super) struct RawThread {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Pull {
+    pub head_ref_oid: Option<String>,
     pub comments: Page<RawComment>,
     pub reviews: Page<RawReview>,
     pub review_threads: Page<RawThread>,
