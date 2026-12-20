@@ -53,14 +53,9 @@ pub(in crate::tui) async fn open(
         .await
         .map_err(|e| e.to_string())?;
     let path = cache.join(format!("source-{}-{seq}.{ext}", std::process::id()));
-    let mut file = tokio::fs::OpenOptions::new()
-        .create_new(true)
-        .write(true)
-        .mode(0o400)
-        .open(&path)
+    let (mut file, cleanup) = cleanup::Temporary::create(&path)
         .await
         .map_err(|e| e.to_string())?;
-    let cleanup = cleanup::Temporary::new(&path);
     let result = async {
         file.write_all(&bytes).await?;
         file.flush().await?;

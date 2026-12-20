@@ -39,10 +39,7 @@ async fn context_and_editor_read_only_the_pinned_blobs() {
     seed(&store, 1).await;
     let paths = paths(&tmp);
     let repo = paths.repo_dir("o", "r");
-    let dir = repo.clone();
-    let (base, head) = tokio::task::spawn_blocking(move || viewer_sample(&dir))
-        .await
-        .unwrap();
+    let (base, head) = viewer_sample(&repo).await;
     let git = GitCli::new(&InheritedEnv::capture());
     let bytes = git.diff(&repo, &base, &head).await.unwrap();
     let current = head.clone();

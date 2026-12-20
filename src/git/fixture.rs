@@ -52,23 +52,37 @@ pub(super) fn script(path: &Path, body: &str) {
     fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
-pub(crate) fn viewer_sample(dir: &Path) -> (String, String) {
-    std::fs::create_dir_all(dir).unwrap();
-    git(dir, &["init", "-q"]);
-    let commit = |value: &str| {
+pub(crate) async fn viewer_sample(dir: &Path) -> (String, String) {
+    tokio::fs::create_dir_all(dir).await.unwrap();
+    let cli = cli(dir);
+    let git = async |args: &[&str]| GitCli::text(cli.command(Some(dir), args)).await.unwrap();
+    git(&["init", "-q", "--template="]).await;
+    let commit = async |value: &str| {
         let contents = format!(
             "start\n{}{value}\n{}end\n",
             "number\n".repeat(19),
             "more\n".repeat(20)
         );
-        std::fs::write(dir.join("a[1].txt"), contents).unwrap();
-        git(dir, &["add", "-A"]);
-        git(dir, &["commit", "-q", "-m", value]);
-        git(dir, &["rev-parse", "HEAD"])
+        tokio::fs::write(dir.join("a[1].txt"), contents)
+            .await
+            .unwrap();
+        git(&["add", "-A"]).await;
+        git(&[
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=fixture@example.com",
+            "commit",
+            "-q",
+            "-m",
+            value,
+        ])
+        .await;
+        git(&["rev-parse", "HEAD"]).await
     };
-    let base = commit("old value");
-    let head = commit("new value");
-    commit("moved");
+    let base = commit("old value").await;
+    let head = commit("new value").await;
+    commit("moved").await;
     (base, head)
 }
 

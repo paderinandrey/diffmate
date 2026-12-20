@@ -9,7 +9,7 @@ pub(super) fn args(editor: &str, path: &Path, line: u32) -> (Vec<String>, PathBu
     match command {
         Some("code" | "code-insiders" | "cursor" | "codium") => {
             argv.extend(["--wait".into(), "--goto".into()]);
-            target = PathBuf::from(format!("{}:{line}", path.display()));
+            target.as_mut_os_string().push(format!(":{line}"));
         }
         Some("idea" | "rustrover" | "goland" | "pycharm") => {
             argv.extend(["--wait".into(), "--line".into(), line.to_string()]);
@@ -30,6 +30,14 @@ pub(super) fn args(editor: &str, path: &Path, line: u32) -> (Vec<String>, PathBu
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn goto_preserves_non_utf8_path_bytes() {
+        use std::os::unix::ffi::OsStrExt;
+        let path = Path::new(std::ffi::OsStr::from_bytes(b"/tmp/\xff/a.rs"));
+        let (_, target) = args("code", path, 7);
+        assert_eq!(target.as_os_str().as_bytes(), b"/tmp/\xff/a.rs:7");
+    }
+
     #[test]
     fn supported_editors_get_a_line_and_a_single_absolute_path() {
         let path = Path::new("/private/tmp/with spaces/f.rs");
