@@ -62,7 +62,9 @@ async fn execute(config: &AppConfig) -> Result<(), Error> {
         events::print(&line);
     }
     for notice in notify::recovery::notices(&store, &report.jobs).await? {
-        if let Err(error) = notify::deliver(&notice).await {
+        if let Err(error) =
+            notify::deliver(&notice, config.settings.appearance.notification_emoji).await
+        {
             events::print(&format!("notification-failed: {error}"));
         }
     }

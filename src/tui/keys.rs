@@ -29,12 +29,18 @@ pub(super) enum Command {
 }
 
 pub(super) fn quits(key: &KeyEvent) -> bool {
+    quits_during(key, false)
+}
+
+pub(super) fn quits_during(key: &KeyEvent, searching: bool) -> bool {
     if key.modifiers.contains(KeyModifiers::CONTROL) && matches!(key.code, KeyCode::Char('c' | 'C'))
     {
         return true;
     }
-    !key.modifiers
-        .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT | KeyModifiers::SUPER)
+    !searching
+        && !key
+            .modifiers
+            .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT | KeyModifiers::SUPER)
         && matches!(key.code, KeyCode::Char('q'))
 }
 

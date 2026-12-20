@@ -10,6 +10,8 @@ use crate::store::status::{DraftView, QueueRow};
 use std::path::PathBuf;
 use std::sync::Arc;
 
+mod navigation;
+
 enum Screen {
     Queue,
     Draft(Arc<DraftView>),
@@ -17,6 +19,12 @@ enum Screen {
 
 pub(super) struct Session {
     pub rows: Vec<QueueRow>,
+    pub(super) skin: super::style::Skin,
+    pub(super) watching: bool,
+    pub(super) panel: Option<super::panel::Panel>,
+    pub(super) search: Option<super::search::Search>,
+    pub(super) panel_generation: u64,
+    flash: Option<(i64, usize, tokio::time::Instant)>,
     pub selected: usize,
     screen: Screen,
     focus: usize,
@@ -53,6 +61,15 @@ impl Session {
         let reap = Arc::new(ReapGate::new());
         Ok(Self {
             rows: store.queue_rows().await?,
+            skin: super::style::Skin::new(
+                crate::config::Appearance::default(),
+                &crate::procenv::InheritedEnv::from_pairs(Vec::new()),
+            ),
+            watching: false,
+            panel: None,
+            search: None,
+            panel_generation: 0,
+            flash: None,
             selected: 0,
             screen: Screen::Queue,
             focus: 0,
@@ -115,11 +132,30 @@ impl Session {
 
     pub(super) async fn reload_rows(&mut self, store: &Store) -> Result<(), Error> {
         let kept = self.rows.get(self.selected).map(|row| row.target_id);
-        self.rows = store.queue_rows().await?;
+        let next = store.queue_rows().await?;
+        if let Some(search) = &mut self.search {
+            search.refresh(&self.rows, &next);
+        }
+        self.rows = next;
         self.selected = kept
             .and_then(|id| self.rows.iter().position(|row| row.target_id == id))
             .unwrap_or_else(|| self.rows.len().saturating_sub(1).min(self.selected));
         Ok(())
+    }
+
+    fn flash_decision(&mut self) {
+        self.flash = self
+            .draft_id()
+            .map(|id| (id, self.focus, tokio::time::Instant::now()));
+    }
+
+    pub(super) fn flashing(&self) -> bool {
+        self.skin.animations
+            && self.flash.is_some_and(|(id, focus, at)| {
+                self.draft_id() == Some(id)
+                    && self.focus == focus
+                    && at.elapsed() < tokio::time::Duration::from_millis(750)
+            })
     }
 
     pub(super) fn take_repaint(&mut self) -> bool {
@@ -365,7 +401,9 @@ impl Session {
     }
 
     pub fn close_draft(&mut self) {
+        self.close_panel();
         self.screen = Screen::Queue;
+        self.flash = None;
         self.focus = 0;
         self.scroll = 0;
     }
@@ -461,7 +499,7 @@ impl Session {
         let Screen::Draft(draft) = &self.screen else {
             return None;
         };
-        let rows = super::draw::item_rows(draft, self.focus, self.view_width);
+        let rows = super::draw::item_rows(draft, self.focus, self.view_width, self.skin);
         Some(rows.saturating_sub(self.view_height))
     }
 
@@ -470,6 +508,7 @@ impl Session {
             return Ok(());
         };
         store.set_decision(&id, decision).await?;
+        self.flash_decision();
         self.reload(store).await
     }
 
@@ -477,7 +516,9 @@ impl Session {
         let Some(draft_id) = self.draft_id().filter(|_| self.finding_id().is_some()) else {
             return Ok(());
         };
-        store.keep_undecided(draft_id).await?;
+        if store.keep_undecided(draft_id).await? > 0 {
+            self.flash_decision();
+        }
         self.reload(store).await
     }
 
@@ -525,6 +566,7 @@ impl Session {
             _ => return Ok(()),
         };
         if saved {
+            self.flash_decision();
             let _ = tokio::fs::remove_file(path).await;
         } else {
             self.set_notice(format!(
@@ -576,6 +618,17 @@ impl Session {
             return Ok(());
         };
         if let Some(draft) = store.latest_draft(target).await? {
+            if self
+                .panel
+                .as_ref()
+                .is_some_and(super::panel::Panel::is_preview)
+                && self
+                    .displayed_draft()
+                    .is_some_and(|old| !old.same_content(&draft))
+            {
+                self.close_panel();
+                self.set_notice("Draft changed. Review the updated content before sending.".into());
+            }
             if draft.id != previous {
                 self.focus = 0;
                 self.scroll = 0;

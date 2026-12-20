@@ -10,6 +10,7 @@ mod sync;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use body::{Preview, preview};
 pub(crate) use post::execute_publish;
 #[cfg(test)]
 pub(crate) use post::execute_publish_at;

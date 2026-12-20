@@ -1,8 +1,10 @@
+mod appearance;
 mod error;
 mod raw;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use appearance::{Appearance, Icons, Theme};
 pub(crate) use error::ConfigError;
 use std::path::Path;
 use std::time::Duration;
@@ -13,6 +15,7 @@ pub(crate) struct Settings {
     debounce_seconds: u64,
     poll_interval_seconds: u64,
     max_retries: u32,
+    pub appearance: Appearance,
 }
 
 impl Default for Settings {
@@ -22,6 +25,7 @@ impl Default for Settings {
             debounce_seconds: 60,
             poll_interval_seconds: 60,
             max_retries: 2,
+            appearance: Appearance::default(),
         }
     }
 }

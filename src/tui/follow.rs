@@ -41,7 +41,7 @@ impl Publication {
 }
 
 pub(super) async fn refresh(session: &mut Session, store: &Store) -> Result<(), Error> {
-    if session.confirming() {
+    if session.confirming() || session.panel.is_some() || session.search.is_some() {
         return Ok(());
     }
     let Some(row) = session.rows.get(session.selected) else {

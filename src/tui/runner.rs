@@ -34,7 +34,14 @@ pub(super) async fn drive<H: Gh, G: Git>(
     store: &Store,
     mode: &Mode<'_, H, G>,
 ) -> Result<(), Error> {
-    drive_with(session, store, mode, notify::deliver).await
+    let Mode::On { settings, .. } = mode else {
+        return Ok(());
+    };
+    let emoji = settings.appearance.notification_emoji;
+    drive_with(session, store, mode, async |notice| {
+        notify::deliver(notice, emoji).await
+    })
+    .await
 }
 
 pub(super) async fn drive_with<H: Gh, G: Git>(
@@ -70,7 +77,13 @@ pub(super) async fn drive_with<H: Gh, G: Git>(
             session.set_notice(format!("notification-failed: {error}"));
         }
     }
-    serve(&store, gh, settings.max_retries()).await?;
+    super::animate(
+        session,
+        paint_runner,
+        true,
+        Box::pin(serve(&store, gh, settings.max_retries())),
+    )
+    .await?;
     drop(store);
     if let Some(paint) = paint_runner {
         paint(session, false)?;

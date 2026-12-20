@@ -70,8 +70,8 @@ pub(crate) async fn for_result(
     Ok(Some(notice))
 }
 
-pub(crate) async fn deliver(notice: &Notice) -> Result<(), Error> {
-    let script = script::display(notice);
+pub(crate) async fn deliver(notice: &Notice, emoji: bool) -> Result<(), Error> {
+    let script = script::display(notice, emoji);
     let mut command = Command::new("osascript");
     command.env_clear().envs(InheritedEnv::capture().tool_env());
     command.args(["-e", script.as_str()]);

@@ -96,10 +96,18 @@ impl Confirm {
     }
 }
 
-pub(super) fn draw(frame: &mut Frame<'_>, confirm: &Confirm, mut area: Rect) {
+pub(super) fn draw(
+    frame: &mut Frame<'_>,
+    confirm: &Confirm,
+    mut area: Rect,
+    skin: super::style::Skin,
+) {
+    let p = skin.colors;
     if area.height >= 6 && !matches!(confirm.purpose, Purpose::Send(_)) {
         frame.render_widget(
-            Paragraph::new("Confirm action").bold(),
+            Paragraph::new("Confirm action")
+                .style(p.panel.patch(p.accent))
+                .bold(),
             Rect { height: 1, ..area },
         );
         area.y += 2;
@@ -108,9 +116,17 @@ pub(super) fn draw(frame: &mut Frame<'_>, confirm: &Confirm, mut area: Rect) {
     let safe = mark(&confirm.safe, confirm.highlighted_safe);
     let danger = mark(&confirm.danger, !confirm.highlighted_safe);
     let options = if confirm.highlighted_safe {
-        vec![Span::from(safe).reversed(), "  ".into(), danger.into()]
+        vec![
+            Span::styled(safe, p.teal.reversed()),
+            "  ".into(),
+            Span::styled(danger, p.orange),
+        ]
     } else {
-        vec![safe.into(), "  ".into(), Span::from(danger).reversed()]
+        vec![
+            Span::styled(safe, p.teal),
+            "  ".into(),
+            Span::styled(danger, p.orange.reversed()),
+        ]
     };
     let options = Line::from(options);
     let choice_rows = if options.width() > usize::from(area.width) {
@@ -120,7 +136,7 @@ pub(super) fn draw(frame: &mut Frame<'_>, confirm: &Confirm, mut area: Rect) {
     };
     let hint = u16::from(area.height >= 5 && area.width >= 40);
     let available = area.height.saturating_sub(choice_rows + hint);
-    let text = sanitize(&confirm.prompt);
+    let text = sanitize(&confirm.prompt).replace("  ·  ", skin.separator());
     let prompt = super::draw::wrapped(&text, area.width, available);
     let prompt_rows = u16::try_from(prompt.height()).unwrap_or(available);
     frame.render_widget(
@@ -137,7 +153,12 @@ pub(super) fn draw(frame: &mut Frame<'_>, confirm: &Confirm, mut area: Rect) {
     };
     frame.render_widget(Paragraph::new(options).wrap(Wrap { trim: true }), choices);
     if hint != 0 {
-        let keys = Paragraph::new("← → choose   Enter confirm   Esc cancel").italic();
+        let hint = if skin.icons == crate::config::Icons::Ascii {
+            "Left/Right choose  Enter confirm  Esc back"
+        } else {
+            "← → choose   Enter confirm   Esc cancel"
+        };
+        let keys = Paragraph::new(hint).style(p.muted).italic();
         frame.render_widget(
             keys,
             Rect {

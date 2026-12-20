@@ -1,6 +1,7 @@
+mod chrome;
 mod draft;
 mod queue;
-mod wrap;
+pub(super) mod wrap;
 
 pub(super) const DIFF_WARNING: &str = "Warning: diff.patch was truncated";
 
@@ -20,15 +21,16 @@ pub(super) fn item_rows(
     draft: &crate::store::status::DraftView,
     focus: usize,
     width: usize,
+    skin: super::style::Skin,
 ) -> usize {
-    draft::item_rows(draft, focus, width)
+    draft::item_rows(draft, focus, width, skin)
 }
 
 use super::model::Session;
 use crate::render::sanitize;
 use ratatui::Frame;
 use ratatui::layout::Rect;
-use ratatui::style::{Style, Stylize};
+use ratatui::style::Style;
 use ratatui::text::Text;
 use ratatui::widgets::Paragraph;
 
@@ -48,6 +50,8 @@ impl Window {
 
 pub(super) fn screen(frame: &mut Frame<'_>, session: &Session, running: bool) -> Window {
     let mut area = frame.area();
+    let p = session.skin.colors;
+    frame.render_widget(Paragraph::new("").style(p.text), area);
     if running && area.height > 1 {
         area.height -= 1;
         let bar = ratatui::layout::Rect {
@@ -55,52 +59,39 @@ pub(super) fn screen(frame: &mut Frame<'_>, session: &Session, running: bool) ->
             height: 1,
             ..area
         };
-        frame.render_widget(Paragraph::new("runner: tui"), bar);
+        let label = format!("{} runner: tui", session.skin.spinner());
+        frame.render_widget(Paragraph::new(label).style(p.accent), bar);
     }
     if let Some(confirm) = session.confirm_modal() {
-        super::confirm::draw(frame, confirm, area);
+        super::confirm::draw(frame, confirm, area, session.skin);
         return Window::empty();
     }
+    if let Some(search) = &session.search {
+        search.draw(frame, area, session);
+        return Window::empty();
+    }
+    if let Some(panel) = &session.panel {
+        return panel.screen(frame, area, session);
+    }
     if area.height >= 9 {
-        let (title, keys) = if let Some((draft, _)) = session.draft() {
-            let label = session
-                .rows
-                .get(session.selected)
-                .map_or("", |row| &row.label);
-            let title = format!(
-                "Draft  /  {}  /  Findings: {}",
-                sanitize(label),
-                draft.findings.len()
-            );
-            (
-                title,
-                "↑↓ move   k keep   d drop   K keep rest   e edit   i include limit   Esc back\na approve   r request changes   c comment",
-            )
-        } else {
-            (
-                format!("Review queue  /  Targets: {}", session.rows.len()),
-                "↑↓ select   Enter draft   o open PR   n re-run   x discard   q quit",
-            )
-        };
-        let heading = Rect { height: 1, ..area };
-        frame.render_widget(Paragraph::new(title).bold(), heading);
-        area.y += 1;
-        area.height -= 1;
-        bottom(frame, &mut area, keys, Style::default().italic());
+        chrome::draw(frame, &mut area, session);
     }
     if let Some(report) = session.publication_report() {
-        bottom(
-            frame,
-            &mut area,
-            &sanitize(&report.text),
-            Style::default().bold(),
-        );
+        bottom(frame, &mut area, &sanitize(&report.text), p.teal.bold());
     }
     if let Some(notice) = session.notice().filter(|s| !s.is_empty()) {
-        bottom(frame, &mut area, &sanitize(notice), Style::default().bold());
+        bottom(frame, &mut area, &sanitize(notice), p.orange.bold());
     }
     if let Some((draft, focus)) = session.draft() {
-        return draft::screen(frame, area, draft, focus, session.scroll());
+        return draft::screen(
+            frame,
+            area,
+            draft,
+            focus,
+            session.scroll(),
+            session.skin,
+            session.flashing(),
+        );
     }
     queue::screen(frame, session, area);
     Window::empty()

@@ -25,6 +25,7 @@ pub(super) struct Presented {
     draft: Option<Arc<DraftView>>,
     publication: Option<Arc<super::follow::Report>>,
     focus: Option<usize>,
+    panel_generation: u64,
     modal: Option<(u64, bool)>,
 }
 
@@ -35,6 +36,7 @@ impl Presented {
                 .filter(|frame| frame.matches(session))
                 .map_or_else(Instant::now, |frame| frame.since),
             target: session.selected_target(),
+            panel_generation: session.panel_generation,
             draft: session.displayed_draft().cloned(),
             publication: session.publication_report().cloned(),
             focus: session.draft().map(|(_, focus)| focus),
@@ -44,6 +46,7 @@ impl Presented {
 
     fn matches(&self, session: &Session) -> bool {
         self.target == session.selected_target()
+            && self.panel_generation == session.panel_generation
             && self.modal == Self::modal(session)
             && self.publication.as_ref() == session.publication_report()
             && self.focus == session.draft().map(|(_, focus)| focus)

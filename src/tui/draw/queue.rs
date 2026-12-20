@@ -1,18 +1,27 @@
+mod cells;
+mod columns;
+
 use super::{Session, bottom};
 use crate::render::sanitize;
-use Constraint::{Fill, Length};
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Rect};
-use ratatui::style::{Style, Stylize};
+use ratatui::layout::Rect;
+use ratatui::style::Stylize;
 use ratatui::widgets::{Paragraph, Row, Table};
 
 pub(super) fn screen(frame: &mut Frame<'_>, session: &Session, mut area: Rect) {
+    let skin = session.skin;
+    let p = skin.colors;
     if session.rows.is_empty() {
-        frame.render_widget(Paragraph::new("No targets."), area);
+        let text = if area.height >= 4 {
+            "No targets.\n\nRun diffmate watch to discover review requests\nor diffmate review <pr-url> to review one PR."
+        } else {
+            "No targets."
+        };
+        frame.render_widget(Paragraph::new(text).style(p.muted).centered(), area);
         return;
     }
-    let wide = area.width >= 120;
-    if !wide
+    let width = area.width;
+    if width < 120
         && area.height >= 4
         && let Some(pr) = session.rows.get(session.selected)
     {
@@ -22,9 +31,19 @@ pub(super) fn screen(frame: &mut Frame<'_>, session: &Session, mut area: Rect) {
             sanitize(&pr.tracking),
             sanitize(&pr.freshness)
         );
-        bottom(frame, &mut area, &detail, Style::default());
+        let detail = if width < 60 {
+            format!(
+                "{}  {}\n{detail}",
+                sanitize(&pr.latest),
+                sanitize(&pr.publication)
+            )
+        } else {
+            detail
+        };
+        bottom(frame, &mut area, &detail, p.muted);
     }
     let header = area.height >= 7;
+    let columns = columns::Columns::new(width);
     let room = usize::from(area.height).saturating_sub(usize::from(header));
     let start = (session.selected + 1).saturating_sub(room);
     let rows = session
@@ -35,37 +54,16 @@ pub(super) fn screen(frame: &mut Frame<'_>, session: &Session, mut area: Rect) {
         .take(room)
         .map(|(index, row)| {
             let selected = index == session.selected;
-            let mark = if selected { "> " } else { "  " };
-            let state = row
-                .publication
-                .split_once(": ")
-                .map_or(row.publication.as_str(), |(state, _)| state);
-            let mut cells = vec![
-                format!("{mark}{}", sanitize(&row.label)),
-                sanitize(&row.latest),
-                sanitize(state),
-            ];
-            if wide {
-                cells.extend([sanitize(&row.tracking), sanitize(&row.freshness)]);
-            }
-            let row = Row::new(cells);
-            if selected { row.reversed() } else { row }
+            let row = Row::new(cells::cells(skin, row, selected, &columns));
+            if selected { row.style(p.focus) } else { row }
         });
-    let widths: &[Constraint] = if wide {
-        &[Fill(3), Fill(4), Length(11), Length(10), Fill(5)]
-    } else {
-        &[Fill(3), Fill(4), Length(11)]
-    };
-    let mut table = Table::new(rows, widths.iter().copied()).column_spacing(1);
+    let mut table = Table::new(rows, columns.sizes.iter().map(|(_, w)| *w)).column_spacing(1);
     if header {
-        let labels = [
-            "  Pull request",
-            "Latest review",
-            "Publication",
-            "Tracking",
-            "Draft freshness",
-        ];
-        table = table.header(Row::new(labels.into_iter().take(widths.len())).bold());
+        table = table.header(
+            Row::new(columns.sizes.iter().map(|(title, _)| *title))
+                .style(p.panel.patch(p.muted))
+                .bold(),
+        );
     }
     frame.render_widget(table, area);
 }

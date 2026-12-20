@@ -9,6 +9,7 @@ mod sync;
 
 pub(crate) use cancel::{CancelQueued, Gate};
 pub(crate) use confirm::Reconfirmed;
+pub(crate) use save::preview_content;
 pub(crate) use sync::insert as insert_sync_job;
 
 use super::Store;

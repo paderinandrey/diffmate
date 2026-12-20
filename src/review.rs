@@ -93,7 +93,14 @@ async fn execute(config: &AppConfig, pr: &PrRef, force: bool) -> Result<ExitCode
             eprintln!("warning: {}", render::sanitize(&warning));
         }
         let code = print::result(pr, &result)?;
-        notify_result(&store, job.job_id, pr, &result).await?;
+        notify_result(
+            &store,
+            job.job_id,
+            pr,
+            &result,
+            config.settings.appearance.notification_emoji,
+        )
+        .await?;
         if follow::again(&result, *cancel.borrow()) {
             drop(lock);
             continue;
@@ -108,12 +115,13 @@ async fn notify_result(
     job: JobId,
     pr: &PrRef,
     result: &ReviewResult,
+    emoji: bool,
 ) -> Result<(), Error> {
     let (origin, _) = store.job_retry_state(job).await?;
     let Some(notice) = notify::for_result(store, job, origin, result, &pr.label()).await? else {
         return Ok(());
     };
-    if let Err(error) = notify::deliver(&notice).await {
+    if let Err(error) = notify::deliver(&notice, emoji).await {
         eprintln!(
             "notification-failed: {}",
             render::sanitize(&error.to_string())

@@ -17,7 +17,13 @@ pub(super) async fn complete(
     follow(config, store, queued, result).await?;
     let prefix = format!("job {} review {}", queued.job.job_id, queued.pr.label());
     events::print(&format!("{prefix} {}", events::outcome(result)));
-    announce(store, queued, result).await?;
+    announce(
+        store,
+        queued,
+        result,
+        config.settings.appearance.notification_emoji,
+    )
+    .await?;
     let halt = *stop.borrow();
     if halt {
         super::run::stopped();
@@ -25,7 +31,12 @@ pub(super) async fn complete(
     Ok(halt)
 }
 
-async fn announce(store: &Store, queued: &QueuedJob, result: &ReviewResult) -> Result<(), Error> {
+async fn announce(
+    store: &Store,
+    queued: &QueuedJob,
+    result: &ReviewResult,
+    emoji: bool,
+) -> Result<(), Error> {
     let notice = notify::for_result(
         store,
         queued.job.job_id,
@@ -37,7 +48,7 @@ async fn announce(store: &Store, queued: &QueuedJob, result: &ReviewResult) -> R
     let Some(notice) = notice else {
         return Ok(());
     };
-    if let Err(error) = notify::deliver(&notice).await {
+    if let Err(error) = notify::deliver(&notice, emoji).await {
         events::print(&format!("notification-failed: {error}"));
     }
     Ok(())

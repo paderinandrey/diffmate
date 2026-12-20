@@ -1,7 +1,10 @@
 use crate::render::sanitize;
-use crate::store::status::{DraftFinding, DraftView};
+mod item;
+use crate::store::status::DraftView;
+use crate::tui::style::{Icon, Skin};
 use ratatui::Frame;
 use ratatui::layout::Rect;
+use ratatui::style::Style;
 use ratatui::style::Stylize;
 use ratatui::text::Line;
 use ratatui::widgets::Paragraph;
@@ -12,14 +15,17 @@ pub(super) fn screen(
     draft: &DraftView,
     focus: usize,
     scroll: usize,
+    skin: Skin,
+    flashing: bool,
 ) -> super::Window {
+    let p = skin.colors;
     if draft.diff_truncated && area.height > 0 {
         let warning = if draft.findings.is_empty() {
-            format!("{}  ·  No findings.", super::DIFF_WARNING)
+            format!("{}{}No findings.", super::DIFF_WARNING, skin.separator())
         } else {
             super::DIFF_WARNING.to_owned()
         };
-        let warning = Paragraph::new(warning).bold();
+        let warning = Paragraph::new(warning).style(p.orange).bold();
         frame.render_widget(warning, Rect { height: 1, ..area });
         area.y += 1;
         area.height -= 1;
@@ -27,27 +33,40 @@ pub(super) fn screen(
     if area.height > 0 {
         let head = sanitize(&draft.head);
         let freshness = sanitize(&draft.freshness);
-        let revision = match freshness.strip_prefix("stale: ") {
-            Some(details) => format!("stale: reviewed {head:.12}  ·  {details}"),
-            None => format!("Reviewed {head:.12}  ·  {freshness}"),
+        let gap = skin.separator();
+        let (revision, style) = match freshness.strip_prefix("stale: ") {
+            Some(details) => (
+                format!("stale: reviewed {head:.12}{gap}{details}"),
+                p.orange.bold(),
+            ),
+            None if freshness.starts_with("current:") => (freshness, p.teal),
+            None => (format!("Reviewed {head:.12}{gap}{freshness}"), p.muted),
         };
         let lines = super::wrapped(&revision, area.width, 1 + u16::from(area.height >= 6));
         let height = u16::try_from(lines.height()).unwrap_or(1);
-        frame.render_widget(Paragraph::new(lines), Rect { height, ..area });
+        frame.render_widget(Paragraph::new(lines).style(style), Rect { height, ..area });
         area.y = area.y.saturating_add(height);
         area.height -= height;
     }
     let width = usize::from(area.width);
     let mut rows = Vec::new();
     let mut selected = 0..0;
+    if draft.findings.is_empty() && !draft.diff_truncated {
+        rows.push(Line::styled("No findings.", p.text.bold()));
+    }
     for (index, finding) in draft.findings.iter().enumerate() {
         let start = rows.len();
-        push(&mut rows, &header(finding, focus == index), width);
+        rows.extend(item::header(finding, focus == index, width, skin));
         if focus == index {
             for line in &mut rows[start..] {
-                *line = std::mem::take(line).reversed();
+                let style = if flashing {
+                    p.focus.underlined()
+                } else {
+                    p.focus
+                };
+                *line = std::mem::take(line).style(style);
             }
-            push(&mut rows, &sanitize(&finding.body), width);
+            push(&mut rows, &sanitize(&finding.body), width, Style::new());
             selected = start..rows.len();
         }
     }
@@ -56,8 +75,13 @@ pub(super) fn screen(
         let chosen = matches!(past_findings(draft, focus), Some(super::Place::Limitation));
         push(
             &mut rows,
-            &limitation_line(limitation, draft.included, chosen),
+            &limitation_line(limitation, draft.included, chosen, skin),
             width,
+            if chosen {
+                p.orange.patch(p.focus)
+            } else {
+                p.orange
+            },
         );
         if chosen {
             selected = start..rows.len();
@@ -67,7 +91,16 @@ pub(super) fn screen(
         let start = rows.len();
         let chosen =
             matches!(past_findings(draft, focus), Some(super::Place::Note(at)) if at == index);
-        push(&mut rows, &note_line(note, chosen), width);
+        push(
+            &mut rows,
+            &note_line(note, chosen, skin),
+            width,
+            if chosen {
+                p.blue.patch(p.focus)
+            } else {
+                p.blue
+            },
+        );
         if chosen {
             selected = start..rows.len();
         }
@@ -79,19 +112,19 @@ pub(super) fn screen(
     super::Window { width, height }
 }
 
-pub(super) fn item_rows(draft: &DraftView, focus: usize, width: usize) -> usize {
+pub(super) fn item_rows(draft: &DraftView, focus: usize, width: usize, skin: Skin) -> usize {
     let count = |text: &str| super::wrap::lines(text, width).count();
     if let Some(finding) = draft.findings.get(focus) {
-        return count(&header(finding, true)) + count(&sanitize(&finding.body));
+        return item::header(finding, true, width, skin).len() + count(&sanitize(&finding.body));
     }
     match past_findings(draft, focus) {
         Some(super::Place::Limitation) => draft.limitation.as_ref().map_or(0, |text| {
-            count(&limitation_line(text, draft.included, true))
+            count(&limitation_line(text, draft.included, true, skin))
         }),
         Some(super::Place::Note(index)) => draft
             .future
             .get(index)
-            .map_or(0, |note| count(&note_line(note, true))),
+            .map_or(0, |note| count(&note_line(note, true, skin))),
         None => 0,
     }
 }
@@ -107,27 +140,22 @@ pub(super) fn past_findings(draft: &DraftView, focus: usize) -> Option<super::Pl
     Some(super::Place::Note(index))
 }
 
-fn limitation_line(text: &str, included: bool, chosen: bool) -> String {
-    let suffix = if included { " included" } else { "" };
-    format!("{} Limitation: {}{suffix}", mark(chosen), sanitize(text))
-}
-
-fn note_line(note: &str, chosen: bool) -> String {
-    format!("{} Future improvement: {}", mark(chosen), sanitize(note))
-}
-
-fn header(finding: &DraftFinding, chosen: bool) -> String {
-    let hint = finding
-        .hint
-        .as_ref()
-        .map_or(String::new(), |hint| format!("  hint: {}", sanitize(hint)));
+fn limitation_line(text: &str, included: bool, chosen: bool, skin: Skin) -> String {
+    let suffix = if included { " included" } else { " (private)" };
     format!(
-        "{} [{}] {}  ·  {}  ·  {}{hint}",
+        "{} {} Limitation: {}{suffix}",
         mark(chosen),
-        sanitize(&finding.severity),
-        sanitize(&finding.title),
-        sanitize(&finding.anchor()),
-        sanitize(&finding.decision),
+        skin.symbol(Icon::Warning),
+        sanitize(text)
+    )
+}
+
+fn note_line(note: &str, chosen: bool, skin: Skin) -> String {
+    format!(
+        "{} {} Future improvement: {}",
+        mark(chosen),
+        skin.symbol(Icon::Note),
+        sanitize(note)
     )
 }
 
@@ -135,8 +163,8 @@ fn mark(selected: bool) -> &'static str {
     if selected { ">" } else { " " }
 }
 
-fn push(rows: &mut Vec<Line<'static>>, text: &str, width: usize) {
-    rows.extend(super::wrap::lines(text, width).map(|s| Line::from(s.to_owned())));
+fn push(rows: &mut Vec<Line<'static>>, text: &str, width: usize, style: Style) {
+    rows.extend(super::wrap::lines(text, width).map(|s| Line::styled(s.to_owned(), style)));
 }
 
 fn viewport(

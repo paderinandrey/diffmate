@@ -1,0 +1,61 @@
+use super::{Panel, Skin};
+
+impl Panel {
+    pub(in crate::tui) fn help(skin: Skin) -> Self {
+        let p = skin.colors;
+        let mut lines = Vec::new();
+        for (group, keys) in [
+            (
+                "Queue",
+                &[
+                    "Up / Down, k / j    Select a pull request",
+                    "Enter               Open its draft",
+                    "/                   Search by repo or PR number",
+                    "Home / End          First or last item",
+                    "o                   Open PR in browser",
+                    "n                   Queue a review",
+                    "x                   Discard target",
+                ][..],
+            ),
+            (
+                "Draft",
+                &[
+                    "Up / Down           Move or scroll text",
+                    "[ / ]               Previous / next undecided",
+                    "k / d               Keep / drop finding",
+                    "K                   Keep remaining findings",
+                    "e                   Edit finding or note",
+                    "i                   Toggle limitation",
+                    "p                   Preview the draft",
+                    "Esc                 Return to queue",
+                ][..],
+            ),
+            (
+                "Publication",
+                &[
+                    "a / r / c           Approve / request changes / comment",
+                    "These keys send a current draft once all findings are decided.",
+                    "u                   Cancel a queued publication",
+                    "y                   Reconcile an unknown publication",
+                    "b                   Abandon only after checking GitHub",
+                ][..],
+            ),
+            (
+                "General",
+                &[
+                    "?                   Keyboard shortcuts",
+                    "q / Ctrl-C          Quit",
+                ][..],
+            ),
+        ] {
+            lines.push((p.accent.bold(), group.into()));
+            lines.extend(keys.iter().map(|s| (p.text, (*s).to_owned())));
+            lines.push((p.muted, String::new()));
+        }
+        Self {
+            preview: false,
+            lines,
+            offset: 0,
+        }
+    }
+}
