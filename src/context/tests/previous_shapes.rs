@@ -74,6 +74,7 @@ async fn previous_json_is_unavailable_for_a_first_run_and_lists_earlier_findings
     assert_eq!(document, json!({"available": false, "reason": reason}));
     assert_eq!(ids, Vec::<String>::new());
     let draft = DraftRecord {
+        review: None,
         original_output: json!({}),
         limitation: None,
         future_improvements: vec![],
@@ -145,6 +146,7 @@ async fn previous_json_keeps_the_agent_text_after_an_edit() {
             run,
             job.job_id,
             DraftRecord {
+                review: None,
                 original_output: original,
                 limitation: None,
                 future_improvements: vec![],

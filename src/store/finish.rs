@@ -43,6 +43,11 @@ impl Store {
         let improvements = serde_json::to_string(&draft.future_improvements)?;
         let warnings = serde_json::to_string(&warnings)?;
         self.call(move |conn| {
+            let (patch,threads) = match draft.review {
+                Some(data) => (Some(data.patch), data.threads.map(|t| serde_json::to_string(&t))
+                    .transpose().map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?),
+                None => (None,None),
+            };
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
             let result = if draft.findings.is_empty() {
                 "no_findings"
@@ -64,8 +69,8 @@ impl Store {
             )?;
             tx.execute(
                 "INSERT INTO drafts (run_id, original_output, limitation, future_improvements,
-                 created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![run, original, draft.limitation, improvements, now],
+                 created_at,review_patch,review_threads) VALUES (?1, ?2, ?3, ?4, ?5,?6,?7)",
+                params![run, original, draft.limitation, improvements, now, patch, threads],
             )?;
             let draft_id = tx.last_insert_rowid();
             for (n, finding) in (1_i64..).zip(&draft.findings) {

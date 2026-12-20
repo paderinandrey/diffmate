@@ -1,16 +1,16 @@
-use super::super::{AgentOutcome, Normalized, ReviewResult, Revision, StopReason, Store};
+use super::super::{AgentOutcome, Normalized, ReviewResult, StopReason, Store};
 use crate::app::ProcessInfo;
 use crate::paths::Paths;
 use crate::pr_url::PrRef;
 use crate::store::RunId;
 use crate::store::jobs::EnqueuedJob;
+use crate::store::records::Revision;
 use tempfile::TempDir;
 
 pub(super) struct Fixture {
     pub store: Store,
     pub job: EnqueuedJob,
     run: RunId,
-    revision: Revision,
     _tmp: TempDir,
 }
 
@@ -62,7 +62,6 @@ impl Fixture {
             store,
             job,
             run,
-            revision,
             _tmp: tmp,
         }
     }
@@ -79,7 +78,7 @@ impl Fixture {
     pub async fn finish(&self, outcome: AgentOutcome) -> ReviewResult {
         super::super::store(
             &self.store,
-            (&self.job, self.run, &self.revision),
+            (&self.job, self.run, None),
             (outcome, Normalized::default()),
             Vec::new(),
             &crate::config::Settings::default(),

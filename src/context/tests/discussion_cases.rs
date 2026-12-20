@@ -12,6 +12,7 @@ pub(super) fn note(author: &str, body: &str) -> Comment {
 
 fn thread(resolved: bool, outdated: bool, line: Option<u32>) -> Thread {
     Thread {
+        side: Some("RIGHT".into()),
         resolved,
         outdated,
         path: Some("src/lib.rs".into()),
@@ -29,6 +30,7 @@ pub(super) fn gh(discussion: Discussion) -> FakeGh {
 
 pub(super) fn empty() -> Discussion {
     Discussion {
+        head: None,
         comments: vec![],
         reviews: vec![],
         threads: vec![],
@@ -45,6 +47,7 @@ async fn comments_reviews_and_threads_are_listed_with_their_state() {
         submitted_at: "2026-01-02".into(),
     };
     let found = Discussion {
+        head: None,
         comments: vec![note("alice", "Look at the bound.\n")],
         reviews: vec![review],
         threads: vec![thread(true, false, Some(3)), thread(false, true, None)],

@@ -10,7 +10,9 @@ use crate::store::status::{DraftView, QueueRow};
 use std::path::PathBuf;
 use std::sync::Arc;
 
+mod code;
 mod navigation;
+mod source;
 
 enum Screen {
     Queue,
@@ -20,6 +22,7 @@ enum Screen {
 pub(super) struct Session {
     pub rows: Vec<QueueRow>,
     pub(super) skin: super::style::Skin,
+    pub(super) viewer: Option<Box<super::viewer::Viewer>>,
     pub(super) watching: bool,
     pub(super) panel: Option<super::panel::Panel>,
     pub(super) search: Option<super::search::Search>,
@@ -61,6 +64,7 @@ impl Session {
         let reap = Arc::new(ReapGate::new());
         Ok(Self {
             rows: store.queue_rows().await?,
+            viewer: None,
             skin: super::style::Skin::new(
                 crate::config::Appearance::default(),
                 &crate::procenv::InheritedEnv::from_pairs(Vec::new()),
@@ -393,6 +397,7 @@ impl Session {
             return Ok(());
         };
         if let Some(draft) = store.latest_draft(target).await? {
+            self.attach_viewer(store, &draft).await;
             self.screen = Screen::Draft(draft.into());
             self.focus = 0;
             self.scroll = 0;
@@ -402,6 +407,7 @@ impl Session {
 
     pub fn close_draft(&mut self) {
         self.close_panel();
+        self.viewer = None;
         self.screen = Screen::Queue;
         self.flash = None;
         self.focus = 0;
@@ -630,6 +636,7 @@ impl Session {
                 self.set_notice("Draft changed. Review the updated content before sending.".into());
             }
             if draft.id != previous {
+                self.attach_viewer(store, &draft).await;
                 self.focus = 0;
                 self.scroll = 0;
             }

@@ -56,9 +56,44 @@ fn render(d: &Discussion) -> String {
     format!("{marker}# Discussion\n\n{comments}{reviews}{threads}")
 }
 
-pub(super) async fn text<H: Gh>(gh: &H, pr: &PrRef) -> String {
+pub(super) async fn collect<H: Gh>(
+    gh: &H,
+    pr: &PrRef,
+    head: &str,
+) -> (String, Option<crate::store::records::Threads>) {
     match gh.discussion(pr).await {
-        Ok(found) => cap_text("discussion.md", &render(&found), DISCUSSION_CAP),
-        Err(error) => format!("Discussion unavailable: {}\n", reason(&error)),
+        Ok(found) => {
+            let markdown = cap_text("discussion.md", &render(&found), DISCUSSION_CAP);
+            let mut threads = crate::store::records::Threads {
+                matched: found.head.as_deref() == Some(head),
+                truncated: found.truncated,
+                items: Vec::new(),
+            };
+            let mut budget = DISCUSSION_CAP;
+            for thread in found.threads {
+                let size = thread
+                    .comments
+                    .iter()
+                    .fold(128 + thread.path.as_ref().map_or(0, String::len), |n, c| {
+                        n + 64 + c.author.len() + c.body.len() + c.created_at.len()
+                    });
+                if size > budget {
+                    threads.truncated = true;
+                    break;
+                }
+                budget -= size;
+                threads.items.push(thread);
+            }
+            (markdown, Some(threads))
+        }
+        Err(error) => (
+            format!("Discussion unavailable: {}\n", reason(&error)),
+            None,
+        ),
     }
+}
+
+#[cfg(test)]
+pub(super) async fn text<H: Gh>(gh: &H, pr: &PrRef) -> String {
+    collect(gh, pr, "").await.0
 }

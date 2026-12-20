@@ -37,9 +37,11 @@ Every PR where my review is directly requested gets an honest, ready-to-read dra
 
 ### Active
 
-None. v1.0 shipped all five SPEC slices. The next milestone has no requirements until one is named.
+[v1.1 Interactive Review](phases/06-interactive-review/06-01-PLAN.md) adds a read-only patch viewer with inline AI decisions, GitHub discussions, expanded context and editor access.
 
 ## Current State
+
+Phase 6 passed [local verification](phases/06-interactive-review/06-01-SUMMARY.md) on 2026-12-20. The v1.1 release is pending.
 
 v1.0 SPEC shipped on 2026-11-14. Five phases, 43 plans. The review agent is the grok CLI. Archive: `.planning/milestones/v1.0-ROADMAP.md` and `.planning/milestones/v1.0-REQUIREMENTS.md`. The crate version in `Cargo.toml` stays `0.1.0`.
 

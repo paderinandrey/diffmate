@@ -6,7 +6,7 @@ use crate::error::Error;
 use crate::normalize::Normalized;
 use crate::recovery::rules::{Failure, JobNext, after_failure};
 use crate::store::jobs::EnqueuedJob;
-use crate::store::records::Revision;
+use crate::store::records::ReviewData;
 use crate::store::{RunId, Store};
 use failed::failed;
 
@@ -17,7 +17,7 @@ mod tests;
 
 pub(super) async fn store(
     store: &Store,
-    (job, run, _revision): (&EnqueuedJob, RunId, &Revision),
+    (job, run, review): (&EnqueuedJob, RunId, Option<ReviewData>),
     (outcome, normalized): (AgentOutcome, Normalized),
     cleanup_warnings: Vec<String>,
     settings: &Settings,
@@ -32,6 +32,7 @@ pub(super) async fn store(
                 store,
                 (job, run),
                 (output, raw, metrics),
+                review,
                 normalized,
                 cleanup_warnings,
             )

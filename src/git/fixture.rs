@@ -52,6 +52,40 @@ pub(super) fn script(path: &Path, body: &str) {
     fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
+pub(crate) async fn viewer_sample(dir: &Path) -> (String, String) {
+    tokio::fs::create_dir_all(dir).await.unwrap();
+    let cli = cli(dir);
+    let git = async |args: &[&str]| GitCli::text(cli.command(Some(dir), args)).await.unwrap();
+    git(&["init", "-q", "--template="]).await;
+    let commit = async |value: &str| {
+        let contents = format!(
+            "start\n{}{value}\n{}end\n",
+            "number\n".repeat(19),
+            "more\n".repeat(20)
+        );
+        tokio::fs::write(dir.join("a[1].txt"), contents)
+            .await
+            .unwrap();
+        git(&["add", "-A"]).await;
+        git(&[
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=fixture@example.com",
+            "commit",
+            "-q",
+            "-m",
+            value,
+        ])
+        .await;
+        git(&["rev-parse", "HEAD"]).await
+    };
+    let base = commit("old value").await;
+    let head = commit("new value").await;
+    commit("moved").await;
+    (base, head)
+}
+
 pub(super) fn upstream(root: &Path) -> Upstream {
     let (origin, work) = (root.join("up.git"), root.join("up-work"));
     for dir in [&origin, &work] {

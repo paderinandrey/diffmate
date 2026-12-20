@@ -10,12 +10,14 @@ pub(super) async fn store(
     store: &Store,
     (job, run): (&EnqueuedJob, RunId),
     (output, raw, metrics): (ReviewOutput, serde_json::Value, Metrics),
+    review: Option<crate::store::records::ReviewData>,
     normalized: Normalized,
     cleanup_warnings: Vec<String>,
 ) -> ReviewResult {
     let mut warnings = normalized.warnings;
     warnings.extend(cleanup_warnings);
     let draft = DraftRecord {
+        review,
         original_output: raw,
         limitation: output.limitation,
         future_improvements: output.future_improvements,

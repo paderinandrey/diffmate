@@ -41,7 +41,20 @@ pub(crate) struct FindingRecord {
     pub previous_finding_id: Option<String>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
+pub(crate) struct Threads {
+    pub matched: bool,
+    pub truncated: bool,
+    pub items: Vec<crate::gh::Thread>,
+}
+
+pub(crate) struct ReviewData {
+    pub patch: Vec<u8>,
+    pub threads: Option<Threads>,
+}
+
 pub(crate) struct DraftRecord {
+    pub review: Option<ReviewData>,
     pub original_output: serde_json::Value,
     pub limitation: Option<String>,
     pub future_improvements: Vec<String>,

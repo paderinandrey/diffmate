@@ -6,6 +6,7 @@ mod confirm_offer;
 mod confirm_queue;
 mod confirmation_races;
 mod decisions;
+mod diff;
 mod draft;
 mod edit;
 mod editor_keys;

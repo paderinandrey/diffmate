@@ -170,11 +170,60 @@ Esc returns to the draft. Once all decisions are made, `a` approves,
 `r` requests changes and `c` comments. On a current draft these keys
 start publication immediately. A stale draft still requires confirmation.
 
+## Interactive review
+
+New reviews keep the exact patch sent to the agent, up to 1 MiB plus the
+truncation notice. SQLite stores this patch and the GitHub thread snapshot
+with the draft. They survive worktree cleanup and can include private code
+and discussion text. Treat the database and its backups as private.
+
+Open a draft with Enter. At 110 columns or more, the findings and the patch
+appear together. On a smaller terminal, press Tab to switch panes. An older
+draft without a saved patch still opens as a list. Run
+`diffmate review <pr-url> --force` to create a new draft with a patch.
+
+| Key in the diff | Action |
+| --- | --- |
+| Tab or Esc | Return to findings |
+| Up / Down | Move between lines and inline comments, or scroll a long comment |
+| Left / Right | Scroll code horizontally |
+| Page Up / Page Down, Home / End | Move by page or jump to an end of the file |
+| `,` / `.` | Previous or next file |
+| `[` / `]` | Previous or next undecided finding |
+| Enter | Expand or collapse the selected comment |
+| `k` / `d` / `e` | Keep, drop or edit the selected AI finding |
+| `v` | Toggle unified and side-by-side views. Below 76 columns the diff stays unified. |
+| `g` | Hide or show GitHub threads |
+| Space | Toggle up to 30 lines of surrounding context |
+| `O` | Open the source line in `$EDITOR` |
+| `p` | Preview the review without sending |
+
+The left side comes from the recorded merge base. The right side comes
+from the reviewed head. Multiple findings can share an anchor. An
+unanchored finding stays in the list. Return to the draft to publish.
+
+GitHub replies and resolution states reflect the time of review. Threads
+without a verified side, line or matching head, including outdated threads,
+appear separately at the end of the file. Threads outside the saved patch
+appear after the first file. A snapshot can be unavailable or truncated.
+The viewer cannot reply to or resolve a thread.
+
+Space and `O` use pinned commits in the local bare clone. If Git no longer
+has those objects, the stored patch remains available. Expanded patches
+and regular text files have a 2 MiB limit. `O` opens a private read-only
+copy and removes it when the editor exits. Use a blocking editor command.
+VS Code, Cursor, JetBrains IDEs, Vim, Nano and Emacs support jumping to
+the selected line. Other editors receive the path.
+
+Syntax highlighting uses the bundled syntect grammars. Unknown languages,
+long lines and text beyond the highlighting budget remain readable in
+plain text. Set `NO_COLOR=1` to disable syntax colors.
+
 ## Update
 
 Close older `tui` and `review` processes before restarting `watch` with
-the new binary. The first command that opens a v5 database for writing
-saves `diffmate.db.v5-backup` beside it before migrating to v6. The
+the new binary. The first command that opens a v6 database for writing
+saves `diffmate.db.v6-backup` beside it before migrating to v7. The
 `status` and `doctor` commands do not migrate the database.
 
 A second bootstrap is not how a new binary is picked up. Copy the binary

@@ -14,6 +14,7 @@ use std::collections::HashSet;
 
 #[derive(Default)]
 pub(super) struct Prepared {
+    pub review: Option<crate::store::records::ReviewData>,
     pub index: DiffIndex,
     pub previous_ids: HashSet<String>,
     pub warnings: Vec<String>,
@@ -57,6 +58,10 @@ pub(super) async fn prepare<G: Git, H: Gh, A>(
     crash_point!("context");
     let prepared = Prepared {
         index: diff::parse(&written.diff_as_written),
+        review: Some(crate::store::records::ReviewData {
+            patch: written.diff_as_written,
+            threads: written.threads,
+        }),
         previous_ids: written.previous_ids,
         warnings: written.warnings,
     };

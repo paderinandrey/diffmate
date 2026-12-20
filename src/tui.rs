@@ -14,6 +14,7 @@ mod runner;
 mod search;
 mod spawn;
 mod style;
+mod viewer;
 
 #[cfg(test)]
 mod tests;
@@ -219,6 +220,11 @@ async fn apply<H: crate::gh::Gh, G: crate::git::Git>(
             Ok(false)
         }
         keys::Command::Edit => edit_key(session, store, reader).await,
+        keys::Command::Context => {
+            Box::pin(session.source(mode, false)).await;
+            Ok(false)
+        }
+        keys::Command::OpenSource => source_key(session, mode, reader).await,
         keys::Command::Include => {
             session.include_limitation(store).await?;
             Ok(false)
@@ -269,6 +275,22 @@ async fn apply<H: crate::gh::Gh, G: crate::git::Git>(
     }
 }
 
+async fn source_key<H, G: crate::git::Git>(
+    session: &mut Session,
+    mode: &post::Mode<'_, H, G>,
+    reader: Option<LiveReader<'_>>,
+) -> Result<bool, Error> {
+    if let Some((gate, keys)) = reader {
+        pause_for_editor(gate, keys, async {
+            Box::pin(session.source(mode, true)).await;
+            discard_pending_keys();
+        })
+        .await;
+    } else {
+        Box::pin(session.source(mode, true)).await;
+    }
+    Ok(false)
+}
 async fn edit_key(
     session: &mut Session,
     store: &Store,

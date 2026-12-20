@@ -81,8 +81,8 @@ async fn write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
     file.write_all(bytes).await?;
     file.flush().await
 }
-struct Hold;
-impl Hold { fn suspend() -> Self { ratatui::restore(); Self } }
+pub struct Hold;
+impl Hold { pub fn suspend() -> Self { ratatui::restore(); Self } }
 impl Drop for Hold {
     fn drop(&mut self) {
         let _ = ratatui::crossterm::terminal::enable_raw_mode();
@@ -90,4 +90,4 @@ impl Drop for Hold {
     }
 }
 }
-pub(super) use body::{Edited, Piece, run};
+pub(super) use body::{Edited, Hold, Piece, run};

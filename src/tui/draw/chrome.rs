@@ -38,7 +38,7 @@ pub(super) fn draw(frame: &mut Frame<'_>, area: &mut Rect, session: &Session) {
             };
             format!("{bar}{decided}/{total} decided ")
         };
-        let keys = shortcuts::draft(skin, draft, focus);
+        let keys = shortcuts::draft(session, draft, focus);
         bottom(frame, area, &keys, p.panel.patch(p.muted));
         (title, right)
     } else {
