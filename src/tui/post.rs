@@ -7,7 +7,7 @@ use crate::gh::Gh;
 use crate::git::Git;
 use crate::paths::Paths;
 use crate::store::Store;
-use crate::store::publish::ConfirmError;
+use crate::store::publish::{ConfirmError, Reconfirmed};
 use crate::store::status::DraftView;
 use std::sync::Arc;
 
@@ -51,10 +51,15 @@ pub(super) async fn send<H: Gh, G: Git>(
         Head::Sha(sha) => sha,
     };
     store.set_known_head(intent.target, &head).await?;
-    let run = run_head(store, intent.displayed.id).await?;
-    if head != run {
-        let now = crate::store::now_ms();
-        let line = crate::status::freshness::stored(&run, Some((head.as_str(), now)), now);
+    if head != intent.displayed.head {
+        let line = super::confirm::review_prompt(
+            &intent.pr.label(),
+            event,
+            &intent.displayed.head,
+            &head,
+            crate::store::now_ms(),
+            intent.displayed.diff_truncated,
+        );
         session.ask_stale(intent.displayed, event, &head, line);
         return Ok(false);
     }
@@ -132,13 +137,25 @@ async fn resume<H: Gh, G: Git>(
     if matches!(mode, Mode::Off) {
         return Ok(false);
     }
-    if replaced(session, store, draft).await? {
-        return Ok(false);
-    }
-    if !store.reconfirm(id, sha).await? {
-        session.already_handled();
-        session.reload_rows(store).await?;
-        return Ok(false);
+    let queue = match (session.draft_id(), session.selected_target()) {
+        (Some(open), _) if open == draft => None,
+        (None, Some(target)) => Some((target, draft)),
+        _ => {
+            session.set_notice("the open draft changed".into());
+            return Ok(false);
+        }
+    };
+    match store.reconfirm(id, sha, queue).await? {
+        Reconfirmed::Queued => {}
+        Reconfirmed::Changed => {
+            session.set_notice("the open draft changed".into());
+            return Ok(false);
+        }
+        Reconfirmed::AlreadyHandled => {
+            session.already_handled();
+            session.reload_rows(store).await?;
+            return Ok(false);
+        }
     }
     if drive_until_quit(session, store, mode, reader).await? {
         return Ok(true);
@@ -185,8 +202,7 @@ async fn read_head<H: Gh>(
     reader: &mut Option<super::LiveReader<'_>>,
 ) -> Result<Head, Error> {
     let view = async {
-        let deadline = std::time::Duration::from_secs(5);
-        match tokio::time::timeout(deadline, gh.pr_view(pr)).await {
+        match tokio::time::timeout(crate::gh::READ_TIMEOUT, gh.pr_view(pr)).await {
             Ok(Ok(meta)) => Head::Sha(meta.head_sha),
             Ok(Err(error)) => Head::Failed(error.to_string()),
             Err(_) => Head::Failed("HEAD check timed out; review not queued".into()),
@@ -227,33 +243,6 @@ async fn drive_until_quit<H: Gh, G: Git>(
         super::Turn::Quit => Ok(true),
         super::Turn::Finished(_) => Ok(false),
     }
-}
-
-async fn run_head(store: &Store, draft: i64) -> Result<String, Error> {
-    store
-        .call(move |conn| {
-            let sql =
-                "SELECT r.head_sha FROM drafts d JOIN runs r ON r.id = d.run_id WHERE d.id = ?1";
-            conn.query_row(sql, [draft], |row| row.get(0))
-        })
-        .await
-}
-
-async fn replaced(session: &mut Session, store: &Store, draft: i64) -> Result<bool, Error> {
-    if session.draft_id() == Some(draft) {
-        return Ok(false);
-    }
-    if session.draft_id().is_none()
-        && let Some(target) = session.selected_target()
-        && store
-            .latest_draft(target)
-            .await?
-            .is_some_and(|row| row.id == draft)
-    {
-        return Ok(false);
-    }
-    session.set_notice("the open draft changed".to_string());
-    Ok(true)
 }
 
 fn refusal(error: &ConfirmError) -> String {

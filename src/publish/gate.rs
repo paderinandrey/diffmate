@@ -7,8 +7,6 @@ use crate::store::Store;
 use std::future::Future;
 use tokio::time::{Duration, sleep, timeout};
 
-const CHECK_TIMEOUT: Duration = Duration::from_secs(5);
-
 pub(super) async fn before_send(
     store: &Store,
     gh: &impl Gh,
@@ -27,12 +25,7 @@ pub(super) async fn before_send(
         repo: job.repo.clone(),
         number: job.number,
     };
-    let head = match retry("HEAD check", max_retries, || gh.pr_view(&pr)).await {
-        Ok(meta) => meta.head_sha,
-        Err(reason) => return stop(store, job_id, &job.publication_id, &reason).await,
-    };
-    if head != job.confirmed_sha {
-        store.mark_needs_confirmation(job_id, &head).await?;
+    if !check_head(store, gh, &pr, job, job_id, max_retries).await? {
         return Ok(false);
     }
     let login = match retry("login check", max_retries, || gh.current_login()).await {
@@ -46,6 +39,25 @@ pub(super) async fn before_send(
     if checks::pending_review_of_mine(&reviews, &login) {
         let reason = "you already have a pending review on this pull request";
         return stop(store, job_id, &job.publication_id, reason).await;
+    }
+    check_head(store, gh, &pr, job, job_id, max_retries).await
+}
+
+async fn check_head(
+    store: &Store,
+    gh: &impl Gh,
+    pr: &PrRef,
+    job: &JobRow,
+    job_id: i64,
+    max_retries: u32,
+) -> Result<bool, Error> {
+    let head = match retry("HEAD check", max_retries, || gh.pr_view(pr)).await {
+        Ok(meta) => meta.head_sha,
+        Err(reason) => return stop(store, job_id, &job.publication_id, &reason).await,
+    };
+    if head != job.confirmed_sha {
+        store.mark_needs_confirmation(job_id, &head).await?;
+        return Ok(false);
     }
     Ok(true)
 }
@@ -69,7 +81,7 @@ where
 {
     let mut attempt = 0u32;
     loop {
-        match timeout(CHECK_TIMEOUT, call()).await {
+        match timeout(crate::gh::READ_TIMEOUT, call()).await {
             Ok(Ok(value)) => return Ok(value),
             Ok(Err(error)) if attempt == max_retries || !checks::transient_gh(&error) => {
                 return Err(checks::failed_check(check, &error));

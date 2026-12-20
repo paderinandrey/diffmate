@@ -60,6 +60,9 @@ async fn stale_highlight_does_not_send() {
     let gh = Fake::new(LIVE);
     let text = press(&store, &paths, &gh, &[KeyCode::Enter, KeyCode::Char('c')]).await;
     assert!(text.contains("[Don't send]"), "{text}");
+    for part in ["o/r#1", "COMMENT", &RUN[..12]] {
+        assert!(text.contains(part), "{text}");
+    }
     assert!(!text.contains("[Send anyway]"), "{text}");
     assert!(
         text.contains("stale: head bbbbbbbbbbbb, checked just now"),

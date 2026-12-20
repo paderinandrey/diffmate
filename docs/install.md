@@ -110,10 +110,27 @@ On a narrow terminal, the queue shows tracking and draft freshness below
 the list for the selected PR. Press Enter to read the draft. Use the arrow
 keys to move between findings or scroll a long finding. Esc returns to the queue.
 
+The draft shows the reviewed commit and the last known PR head. If the PR
+returns to a previously reviewed commit, the TUI opens its most recent
+successful draft. A warning appears when the diff exceeded 1 MiB and the
+agent received only part of it. The warning stays local.
+
+If another session changes the same finding or note while you edit, the
+TUI keeps the other session's change and shows the path to your unsaved
+edit in the cache directory.
+
 Before sending a review, the runner allows five seconds per attempt to read
-the PR head, the current login, and existing reviews. If a check still fails
-after its retries, the runner does not send the review. If the send itself
-has an unknown outcome, check the PR before abandoning the publication.
+the PR head, the current login, and existing reviews. It checks the head
+again immediately before sending. If the head changed, the confirmation
+shows the PR, review event, reviewed commit, and when the new head was
+observed. If a check still fails after its retries, the runner does not
+send the review. If the send itself has an unknown outcome, check the PR
+before abandoning the publication.
+
+The five-second read timeout also applies to review request searches,
+PR lookups, reconciliation, and comment sync. A search timeout leaves
+tracking unchanged. A sync timeout schedules another attempt, and a
+reconciliation timeout leaves the publication outcome unknown.
 
 ## Update
 

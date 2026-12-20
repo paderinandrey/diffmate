@@ -15,7 +15,7 @@ pub(super) async fn once<H: Gh>(
     debounce: Duration,
     process: &ProcessInfo,
 ) -> Result<(), Error> {
-    let hits = gh.search_review_requested().await?;
+    let hits = crate::gh::read_with_timeout("search prs", gh.search_review_requested()).await?;
     let known = store.poll_targets().await?;
     let mut absent = missing(gh, &known, &hits).await;
     let (seen, later) = present(gh, &known, &hits).await;

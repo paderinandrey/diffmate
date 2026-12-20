@@ -6,6 +6,35 @@ use crate::review::signals::Signals;
 use std::time::Duration;
 
 #[tokio::test(start_paused = true)]
+async fn slow_github_reads_preserve_tracking_and_allow_the_next_target() {
+    let rig = Rig::open().await;
+    let mut gh = rig.deps(false).gh;
+    let store = &rig.store;
+    let first = store.poll_targets().await.unwrap().remove(0).pr;
+    store.set_known_head(1, "previous").await.unwrap();
+    gh.requests.lock().unwrap().push(DirectRequest {
+        pr: PrRef { number: 2, ..first },
+        is_draft: false,
+    });
+    for search in [true, false] {
+        gh.slow_search = search;
+        gh.slow_view = Some(1);
+        let start = tokio::time::Instant::now();
+        let result =
+            crate::watch::poll::once(&gh, store, Duration::from_secs(60), &rig.config.process)
+                .await;
+        assert_eq!(start.elapsed(), Duration::from_secs(5));
+        assert_eq!(result.is_err(), search);
+        let targets = store.poll_targets().await.unwrap();
+        assert_eq!(targets.len(), if search { 1 } else { 2 });
+        assert_eq!(
+            cell(store, "SELECT head_sha FROM targets WHERE id = 1").await,
+            "previous"
+        );
+    }
+}
+
+#[tokio::test(start_paused = true)]
 async fn polls_discover_requests_and_defer_ref_deletion_until_the_review_finishes() {
     let rig = Rig::open().await;
     let deps = rig.deps_pausing();

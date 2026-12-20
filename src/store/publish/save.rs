@@ -13,6 +13,7 @@ pub(super) fn snapshot(event: &str, draft: &Draft, findings: &[DraftFinding]) ->
     let limitation = draft.limitation.as_deref().filter(|_| draft.included);
     json!({
         "event": event,
+        "latest_draft_id": draft.latest_draft_id,
         "findings": kept,
         "limitation": limitation,
         "future_improvements": draft.future,
@@ -81,7 +82,7 @@ pub(super) fn job(
 fn same_publication(error: &rusqlite::Error) -> bool {
     match error {
         rusqlite::Error::SqliteFailure(code, Some(detail)) => {
-            code.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE
+            code.extended_code.get() == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE
                 && detail.contains("jobs.publication_id")
         }
         _ => false,

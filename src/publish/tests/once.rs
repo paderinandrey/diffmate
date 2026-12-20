@@ -62,10 +62,15 @@ async fn submitted_draft_is_refused() {
         .await
         .unwrap();
     execute_publish(&store, &script, job, 2).await.unwrap();
-    store
-        .save_finding_text("f1", "Changed", "Changed body")
-        .await
-        .unwrap();
+    let draft = store.displayed_draft(1).await;
+    assert_eq!(draft.findings[0].id, "f1");
+    assert!(
+        store
+            .save_finding_text(&draft.findings[0], "Changed", "Changed body")
+            .await
+            .unwrap()
+            .is_some()
+    );
     let error = store
         .confirm_publication(
             store.displayed_draft(1).await,

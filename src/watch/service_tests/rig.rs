@@ -95,6 +95,8 @@ impl Rig {
                 requests: std::sync::Mutex::default(),
                 closed: std::sync::Mutex::default(),
                 hang: false,
+                slow_search: false,
+                slow_view: None,
                 resume: None,
             },
             agent: Bot {

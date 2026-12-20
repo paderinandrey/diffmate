@@ -1,6 +1,7 @@
 use super::Store;
+use super::status::DraftFinding;
 use crate::error::Error;
-use rusqlite::params;
+use rusqlite::{OptionalExtension, params};
 
 fn rejected_decision() -> Error {
     Error::Db(constraint("decision"))
@@ -11,10 +12,6 @@ fn constraint(detail: &str) -> rusqlite::Error {
         rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CONSTRAINT),
         Some(detail.into()),
     )
-}
-
-fn json_row(error: serde_json::Error) -> rusqlite::Error {
-    rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(error))
 }
 
 impl Store {
@@ -46,25 +43,31 @@ impl Store {
 
     pub async fn save_finding_text(
         &self,
-        finding_id: &str,
+        original: &DraftFinding,
         title: &str,
         body: &str,
-    ) -> Result<String, Error> {
-        let finding_id = finding_id.to_string();
+    ) -> Result<Option<String>, Error> {
+        let original = original.clone();
         let title = title.to_string();
         let body = body.to_string();
         self.call(move |conn| {
-            let sql = "SELECT title, body, decision FROM findings WHERE id = ?1";
-            let row = conn.query_row(sql, [&finding_id], |row| {
-                Ok((row.get(0)?, row.get(1)?, row.get::<_, String>(2)?))
-            })?;
-            let (old_title, old_body, mut decision): (String, String, String) = row;
-            if title != old_title || body != old_body {
-                decision = "edited".to_string();
-            }
-            let sql = "UPDATE findings SET title = ?1, body = ?2, decision = ?3 WHERE id = ?4";
-            conn.execute(sql, params![title, body, decision, finding_id])?;
-            Ok(decision)
+            let sql = "UPDATE findings SET title = ?1, body = ?2,
+                       decision = CASE WHEN title = ?1 AND body = ?2 THEN decision ELSE 'edited' END
+                       WHERE id = ?3 AND title = ?4 AND body = ?5 AND decision = ?6
+                       RETURNING decision";
+            conn.query_row(
+                sql,
+                params![
+                    title,
+                    body,
+                    original.id,
+                    original.title,
+                    original.body,
+                    original.decision
+                ],
+                |row| row.get(0),
+            )
+            .optional()
         })
         .await
     }
@@ -73,21 +76,18 @@ impl Store {
         &self,
         draft_id: i64,
         index: usize,
+        original: &str,
         text: &str,
-    ) -> Result<(), Error> {
+    ) -> Result<bool, Error> {
+        let path = format!("$[{index}]");
+        let original = original.to_string();
         let text = text.to_string();
         self.call(move |conn| {
-            let sql = "SELECT future_improvements FROM drafts WHERE id = ?1";
-            let raw: String = conn.query_row(sql, [draft_id], |row| row.get(0))?;
-            let mut notes: Vec<String> = serde_json::from_str(&raw).map_err(json_row)?;
-            let Some(note) = notes.get_mut(index) else {
-                return Err(constraint("future"));
-            };
-            *note = text;
-            let encoded = serde_json::to_string(&notes).map_err(json_row)?;
-            let sql = "UPDATE drafts SET future_improvements = ?1 WHERE id = ?2";
-            conn.execute(sql, params![encoded, draft_id])?;
-            Ok(())
+            let sql =
+                "UPDATE drafts SET future_improvements = json_set(future_improvements, ?1, ?2)
+                       WHERE id = ?3 AND json_extract(future_improvements, ?1) = ?4";
+            conn.execute(sql, params![path, text, draft_id, original])
+                .map(|rows| rows == 1)
         })
         .await
     }

@@ -5,13 +5,14 @@ use crate::gh::{
     ReviewRequest, ThreadState,
 };
 use crate::pr_url::PrRef;
-use std::future::{Future, ready};
+use std::future::Future;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub(crate) struct Remote {
     comments: Option<Vec<CommentLink>>,
     threads: Option<Vec<ThreadState>>,
     posts: AtomicUsize,
+    pub slow: bool,
 }
 
 impl Remote {
@@ -36,6 +37,7 @@ impl Remote {
             comments,
             threads,
             posts: AtomicUsize::new(0),
+            slow: false,
         }
     }
 }
@@ -74,17 +76,16 @@ impl Gh for Remote {
         self.posts.fetch_add(1, Ordering::SeqCst);
         miss()
     }
-    fn review_comment_threads(
-        &self,
-        _: &PrRef,
-        _: &str,
-    ) -> impl Future<Output = Result<Vec<CommentLink>, Error>> + Send {
-        ready(self.comments.clone().ok_or_else(unavailable))
+    async fn review_comment_threads(&self, _: &PrRef, _: &str) -> Result<Vec<CommentLink>, Error> {
+        if self.slow && self.comments.is_none() {
+            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+        }
+        self.comments.clone().ok_or_else(unavailable)
     }
-    fn thread_resolved(
-        &self,
-        _: &PrRef,
-    ) -> impl Future<Output = Result<Vec<ThreadState>, Error>> + Send {
-        ready(self.threads.clone().ok_or_else(unavailable))
+    async fn thread_resolved(&self, _: &PrRef) -> Result<Vec<ThreadState>, Error> {
+        if self.slow {
+            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+        }
+        self.threads.clone().ok_or_else(unavailable)
     }
 }

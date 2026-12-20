@@ -41,6 +41,70 @@ pub(super) async fn frame(store: &Store, keys: &[KeyCode], height: u16) -> (Stri
 }
 
 #[tokio::test]
+async fn a_short_narrow_draft_keeps_the_stale_status_and_reviewed_commit_visible() {
+    let (_tmp, store) = open().await;
+    seed(&store, 1).await;
+    store.set_known_head(1, &"b".repeat(40)).await.unwrap();
+    let drawn = run_scripted(&store, &[key(KeyCode::Enter)], TestBackend::new(30, 4))
+        .await
+        .unwrap();
+    let text = text_of(&drawn);
+    assert!(text.contains("stale: reviewed 0123456789ab"), "{text}");
+}
+
+#[tokio::test]
+async fn a_truncated_diff_is_visible_even_with_no_findings_or_limitation() {
+    let (_tmp, store) = open().await;
+    seed(&store, 1).await;
+    store
+        .call(|conn| {
+            conn.execute_batch(
+                r#"DELETE FROM findings;
+           UPDATE runs SET result = 'no_findings',
+           warnings = '["diff.patch was truncated; the agent saw only part of it"]';"#,
+            )
+        })
+        .await
+        .unwrap();
+    for height in [6, 14] {
+        let (text, _) = frame(&store, &[KeyCode::Enter], height).await;
+        assert!(text.contains("No findings."), "{text}");
+        assert!(text.contains("diff.patch was truncated"), "{text}");
+    }
+}
+
+#[tokio::test]
+async fn a_returning_head_opens_its_own_draft_before_and_after_reuse() {
+    let (_tmp, store) = open().await;
+    seed(&store, 1).await;
+    store.call(|conn| conn.execute_batch(
+        "INSERT INTO jobs (id, kind, target_id, state, enqueued_by_pid, enqueued_by_started_at, created_at, updated_at)
+         VALUES (2, 'review', 1, 'succeeded', 1, 0, 2, 2);
+         INSERT INTO runs (id, target_id, job_id, state, result, head_sha, merge_base_sha, base_tip_sha, base_ref, created_at)
+         VALUES (2, 1, 2, 'succeeded', 'no_findings', 'bbbb', 'base', 'base', 'main', 2);
+         INSERT INTO drafts (id, run_id, original_output, created_at) VALUES (2, 2, '{}', 2);"
+    )).await.unwrap();
+    store.set_known_head(1, "bbbb").await.unwrap();
+    assert_eq!(store.displayed_draft(1).await.id, 2);
+    store.set_known_head(1, HEAD).await.unwrap();
+    assert_eq!(store.displayed_draft(1).await.id, 1);
+    store.call(|conn| conn.execute_batch(
+        "INSERT INTO jobs (id, kind, target_id, state, enqueued_by_pid, enqueued_by_started_at, created_at, updated_at)
+         VALUES (3, 'review', 1, 'running', 1, 0, 3, 3);"
+    )).await.unwrap();
+    store.finish_reused(3, 1).await.unwrap();
+    let row = store.queue_rows().await.unwrap().remove(0);
+    assert!(row.freshness.starts_with("current"), "{}", row.freshness);
+    assert!(row.latest.contains("findings: 1"), "{}", row.latest);
+    let (text, _) = frame(&store, &[KeyCode::Enter], 12).await;
+    assert!(text.contains("Off") && text.contains("body"), "{text}");
+    store.set_known_head(1, "unreviewed").await.unwrap();
+    let draft = store.displayed_draft(1).await;
+    assert_eq!(draft.id, 1);
+    assert!(draft.freshness.starts_with("stale:"));
+}
+
+#[tokio::test]
 async fn enter_opens_the_draft_and_esc_restores_the_queue() {
     let (_tmp, store) = open().await;
     seed(&store, 1).await;

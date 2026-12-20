@@ -41,11 +41,11 @@ impl Gh for Remote {
     fn current_login(&self) -> impl Future<Output = Result<String, Error>> + Send {
         std::future::ready(Ok("tester".into()))
     }
-    fn list_my_reviews(
-        &self,
-        _: &PrRef,
-    ) -> impl Future<Output = Result<Vec<ListedReview>, Error>> + Send {
-        std::future::ready(Ok(self.listed()))
+    async fn list_my_reviews(&self, _: &PrRef) -> Result<Vec<ListedReview>, Error> {
+        if self.slow_list.load(std::sync::atomic::Ordering::Relaxed) {
+            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+        }
+        Ok(self.listed())
     }
     fn create_review(
         &self,
