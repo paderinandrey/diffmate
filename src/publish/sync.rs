@@ -1,7 +1,7 @@
 mod apply;
 
 use crate::error::Error;
-use crate::gh::Gh;
+use crate::gh::{Gh, read_with_timeout};
 use crate::pr_url::PrRef;
 use crate::store::Store;
 use rusqlite::params;
@@ -16,17 +16,17 @@ struct Loaded {
 
 pub(crate) async fn execute_sync(store: &Store, gh: &impl Gh, job_id: i64) -> Result<(), Error> {
     let loaded = load(store, job_id).await?;
-    let Ok(comments) = gh
-        .review_comment_threads(&loaded.pr, &loaded.review_id)
-        .await
-    else {
+    let comments = gh.review_comment_threads(&loaded.pr, &loaded.review_id);
+    let Ok(comments) = read_with_timeout("review comments", comments).await else {
         return later(store, job_id).await;
     };
     let links = apply::matched(store, &loaded.publication_id, &comments).await?;
     let statuses = if links.is_empty() {
         None
     } else {
-        gh.thread_resolved(&loaded.pr).await.ok()
+        read_with_timeout("thread status", gh.thread_resolved(&loaded.pr))
+            .await
+            .ok()
     };
     apply::store_links(store, job_id, &loaded.publication_id, links, statuses).await
 }

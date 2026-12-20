@@ -1,7 +1,7 @@
 mod write;
 
 use crate::error::Error;
-use crate::gh::Gh;
+use crate::gh::{Gh, read_with_timeout};
 use crate::pr_url::PrRef;
 use crate::store::Store;
 
@@ -35,9 +35,9 @@ async fn review_id(gh: &impl Gh, row: &Row) -> Result<Option<String>, Error> {
         repo: row.repo.clone(),
         number: row.number,
     };
-    let login = gh.current_login().await?;
+    let login = read_with_timeout("api user", gh.current_login()).await?;
     let marker = format!("<!-- diffmate:publication={} -->", row.id);
-    let reviews = gh.list_my_reviews(&pr).await?;
+    let reviews = read_with_timeout("list reviews", gh.list_my_reviews(&pr)).await?;
     Ok(reviews
         .into_iter()
         .find(|review| review.author == login && review.body.contains(&marker))

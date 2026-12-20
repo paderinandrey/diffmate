@@ -19,6 +19,8 @@ pub(super) struct Remote {
     pub requests: std::sync::Mutex<Vec<DirectRequest>>,
     pub closed: std::sync::Mutex<Option<PrRef>>,
     pub hang: bool,
+    pub slow_search: bool,
+    pub slow_view: Option<u64>,
     pub resume: Option<watch::Receiver<bool>>,
 }
 pub(super) struct Bot {
@@ -54,12 +56,15 @@ fn meta(pr: &PrRef) -> PrMeta {
 
 #[allow(refining_impl_trait)]
 impl Gh for Remote {
-    fn pr_view(&self, pr: &PrRef) -> Done<PrMeta> {
+    async fn pr_view(&self, pr: &PrRef) -> Result<PrMeta, Error> {
+        if self.slow_view == Some(pr.number) {
+            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+        }
         let mut meta = meta(pr);
         if self.closed.lock().unwrap().as_ref() == Some(pr) {
             meta.state = "MERGED".into();
         }
-        ready(Ok(meta))
+        Ok(meta)
     }
     fn discussion(&self, _: &PrRef) -> Done<Discussion> {
         gone()
@@ -70,8 +75,11 @@ impl Gh for Remote {
     fn annotations(&self, _: &PrRef, _: u64) -> Done<Vec<Annotation>> {
         gone()
     }
-    fn search_review_requested(&self) -> Done<Vec<DirectRequest>> {
-        ready(Ok(self.requests.lock().unwrap().clone()))
+    async fn search_review_requested(&self) -> Result<Vec<DirectRequest>, Error> {
+        if self.slow_search {
+            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+        }
+        Ok(self.requests.lock().unwrap().clone())
     }
     fn current_login(&self) -> Done<String> {
         ready(Ok("me".into()))

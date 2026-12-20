@@ -4,6 +4,22 @@ mod link;
 use harness::{Remote, cell, seeded};
 
 #[tokio::test(start_paused = true)]
+async fn slow_github_reads_requeue_sync_without_reposting() {
+    for mut gh in [Remote::comments_fail(), Remote::status_fails()] {
+        let (_tmp, store, job) = seeded().await;
+        gh.slow = true;
+        let start = tokio::time::Instant::now();
+        crate::publish::execute_sync(&store, &gh, job)
+            .await
+            .unwrap();
+        assert_eq!(start.elapsed(), std::time::Duration::from_secs(5));
+        let sql = "SELECT state FROM jobs WHERE kind = 'sync' AND next_attempt_at IS NOT NULL";
+        assert_eq!(cell::<String>(&store, sql).await, "queued");
+        assert_eq!(gh.posts(), 0);
+    }
+}
+
+#[tokio::test(start_paused = true)]
 async fn sync_failure_stays_submitted() {
     let (_tmp, store, job) = seeded().await;
     let gh = Remote::comments_fail();

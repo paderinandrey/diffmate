@@ -92,8 +92,23 @@ pub(crate) trait Gh {
     }
 }
 
+pub(crate) const READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
+pub(crate) async fn read_with_timeout<T>(
+    operation: &str,
+    read: impl Future<Output = Result<T, Error>>,
+) -> Result<T, Error> {
+    tokio::time::timeout(READ_TIMEOUT, read)
+        .await
+        .map_err(|_| Error::Command {
+            program: "gh",
+            args: operation.into(),
+            detail: format!("timed out after {}s", READ_TIMEOUT.as_secs()),
+        })?
+}
+
 pub(crate) async fn verified_view(gh: &impl Gh, pr: &PrRef) -> Result<PrMeta, Error> {
-    let meta = gh.pr_view(pr).await?;
+    let meta = read_with_timeout("pr view", gh.pr_view(pr)).await?;
     meta.verify_target(pr)?;
     Ok(meta)
 }

@@ -37,6 +37,28 @@ async fn reconcile_marker_submits() {
     assert_eq!(remote.posts(), 0);
 }
 
+#[tokio::test(start_paused = true)]
+async fn slow_github_reads_leave_the_publication_unknown() {
+    let (_tmp, store, remote, job) = unknown().await;
+    remote
+        .slow_list
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    let start = tokio::time::Instant::now();
+    crate::publish::execute_reconcile(&store, remote.as_ref(), job)
+        .await
+        .unwrap();
+    assert_eq!(start.elapsed(), std::time::Duration::from_secs(5));
+    assert_eq!(
+        harness::text(&store, "SELECT state FROM publications").await,
+        "unknown"
+    );
+    assert_eq!(
+        harness::text(&store, "SELECT state FROM jobs WHERE kind = 'reconcile'").await,
+        "failed"
+    );
+    assert_eq!(remote.posts(), 0);
+}
+
 #[tokio::test]
 async fn reconcile_missing_marker_stays_unknown() {
     let (_tmp, store, remote, job) = unknown().await;

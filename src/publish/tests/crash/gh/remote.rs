@@ -20,6 +20,7 @@ pub(in crate::publish::tests::crash) struct Remote {
     reviews: Mutex<Vec<ListedReview>>,
     pub(super) posts: AtomicUsize,
     pub(super) mode: Mutex<Mode>,
+    pub(in crate::publish::tests::crash) slow_list: std::sync::atomic::AtomicBool,
 }
 
 impl Remote {
@@ -29,6 +30,7 @@ impl Remote {
             reviews: Mutex::new(Vec::new()),
             posts: AtomicUsize::new(0),
             mode: Mutex::new(Mode::Post),
+            slow_list: std::sync::atomic::AtomicBool::default(),
         }
     }
 
