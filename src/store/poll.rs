@@ -12,6 +12,17 @@ mod schedule;
 mod tests;
 mod tracking;
 
+pub(crate) struct Observation<T> {
+    pub started: i64,
+    pub value: T,
+}
+
+impl<T> Observation<T> {
+    pub fn new(started: i64, value: T) -> Self {
+        Self { started, value }
+    }
+}
+
 pub(crate) struct SeenRequest {
     pub pr: PrRef,
     pub is_draft: bool,
@@ -52,10 +63,31 @@ impl Store {
         .await
     }
 
+    #[cfg(test)]
     pub async fn apply_poll(
         &self,
         seen: Vec<SeenRequest>,
         absent: Vec<(PrRef, Absent)>,
+        now_ms: i64,
+        debounce_ms: i64,
+        process: &ProcessInfo,
+    ) -> Result<(), Error> {
+        let seen = seen
+            .into_iter()
+            .map(|s| Observation::new(now_ms, s))
+            .collect();
+        let absent = absent
+            .into_iter()
+            .map(|a| Observation::new(now_ms, a))
+            .collect();
+        self.apply_observations(seen, absent, now_ms, debounce_ms, process)
+            .await
+    }
+
+    pub async fn apply_observations(
+        &self,
+        seen: Vec<Observation<SeenRequest>>,
+        absent: Vec<Observation<(PrRef, Absent)>>,
         now_ms: i64,
         debounce_ms: i64,
         process: &ProcessInfo,

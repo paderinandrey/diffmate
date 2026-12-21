@@ -69,7 +69,7 @@ impl Panel {
             lines.push((p.text, sanitize(&comment.body)));
         }
         Ok(Self {
-            preview: true,
+            kind: super::Kind::Preview,
             lines,
             offset: 0,
         })

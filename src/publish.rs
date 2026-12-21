@@ -6,6 +6,7 @@ mod outcome;
 mod post;
 mod reconcile;
 mod sync;
+mod threads;
 
 #[cfg(test)]
 mod tests;
@@ -23,7 +24,7 @@ pub(crate) async fn serve_next<H: crate::gh::Gh>(
     max_retries: u32,
 ) -> Result<bool, crate::error::Error> {
     let Some(job) = store.next_service_job(crate::store::now_ms()).await? else {
-        return Ok(false);
+        return Box::pin(threads::serve(store, gh)).await;
     };
     if store.start_job(job.id).await?.is_some() {
         match job.kind.as_str() {

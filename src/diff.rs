@@ -61,6 +61,16 @@ pub(crate) fn files(text: &str) -> Vec<File<'_>> {
                 file.old = path::target(rest, 'a');
             } else if let Some(rest) = line.strip_prefix("+++ ") {
                 file.new = path::target(rest, 'b');
+            } else if let Some(name) = line
+                .strip_prefix("rename from ")
+                .or_else(|| line.strip_prefix("copy from "))
+            {
+                file.old = Some(path::metadata(name));
+            } else if let Some(name) = line
+                .strip_prefix("rename to ")
+                .or_else(|| line.strip_prefix("copy to "))
+            {
+                file.new = Some(path::metadata(name));
             } else if let Some(header) = hunk::header(line) {
                 let mut rows = Vec::new();
                 hunk::consume(&header, &mut lines, |code| rows.push(code));
@@ -69,6 +79,15 @@ pub(crate) fn files(text: &str) -> Vec<File<'_>> {
                     lines: rows,
                 });
             }
+        }
+    }
+    for file in &mut files {
+        if file.hunks.is_empty()
+            && file.path().is_none()
+            && let Some(name) = path::unchanged_path(file.label)
+        {
+            file.old = Some(name.clone());
+            file.new = Some(name);
         }
     }
     files

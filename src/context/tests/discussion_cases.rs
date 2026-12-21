@@ -12,6 +12,9 @@ pub(super) fn note(author: &str, body: &str) -> Comment {
 
 fn thread(resolved: bool, outdated: bool, line: Option<u32>) -> Thread {
     Thread {
+        access: crate::gh::Access::default(),
+        incomplete: false,
+        id: None,
         side: Some("RIGHT".into()),
         resolved,
         outdated,

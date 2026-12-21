@@ -13,7 +13,11 @@ impl Panel {
         let skin = session.skin;
         let p = skin.colors;
         if area.height >= 2 {
-            let title = if self.preview {
+            let title = if let super::Kind::History(label) = &self.kind {
+                format!(" Thread actions  /  {}  /  read only", sanitize(label))
+            } else if matches!(self.kind, super::Kind::Recovery) {
+                " Reply not sent".to_string()
+            } else if self.is_preview() {
                 let label = session.rows.get(session.selected).map_or("", |r| &r.label);
                 format!(
                     " {} Preview  /  {}  /  read only",
@@ -25,7 +29,7 @@ impl Panel {
             };
             bar(frame, &mut area, title, p.panel.patch(p.accent).bold());
         }
-        if self.preview
+        if self.is_preview()
             && let Some((draft, _)) = session.draft()
         {
             if draft.diff_truncated && area.height > 1 {

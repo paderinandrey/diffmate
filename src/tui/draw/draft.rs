@@ -14,47 +14,34 @@ pub(super) fn screen(
     mut area: Rect,
     draft: &DraftView,
     focus: usize,
-    scroll: usize,
-    skin: Skin,
-    flashing: bool,
+    session: &super::Session,
 ) -> super::Window {
+    let skin = session.skin;
+    let flashing = session.flashing();
+    let scroll = session.scroll();
     let p = skin.colors;
-    if draft.diff_truncated && area.height > 0 {
-        let warning = if draft.findings.is_empty() {
-            format!("{}{}No findings.", super::DIFF_WARNING, skin.separator())
-        } else {
-            super::DIFF_WARNING.to_owned()
-        };
-        let warning = Paragraph::new(warning).style(p.orange).bold();
-        frame.render_widget(warning, Rect { height: 1, ..area });
-        area.y += 1;
-        area.height -= 1;
-    }
-    if area.height > 0 {
-        let head = sanitize(&draft.head);
-        let freshness = sanitize(&draft.freshness);
-        let gap = skin.separator();
-        let (revision, style) = match freshness.strip_prefix("stale: ") {
-            Some(details) => (
-                format!("stale: reviewed {head:.12}{gap}{details}"),
-                p.orange.bold(),
-            ),
-            None if freshness.starts_with("current:") => (freshness, p.teal),
-            None => (format!("Reviewed {head:.12}{gap}{freshness}"), p.muted),
-        };
-        let lines = super::wrapped(&revision, area.width, 1 + u16::from(area.height >= 6));
-        let height = u16::try_from(lines.height()).unwrap_or(1);
-        frame.render_widget(Paragraph::new(lines).style(style), Rect { height, ..area });
-        area.y = area.y.saturating_add(height);
-        area.height -= height;
-    }
+    area = revision(frame, area, draft, skin);
     let width = usize::from(area.width);
     let mut rows = Vec::new();
     let mut selected = 0..0;
     if draft.findings.is_empty() && !draft.diff_truncated {
         rows.push(Line::styled("No findings.", p.text.bold()));
     }
+    if !draft.findings.is_empty()
+        && !draft
+            .findings
+            .iter()
+            .any(|f| session.filters().ai(&f.severity))
+    {
+        rows.push(Line::styled(
+            "No matching AI findings. Press 0 to reset.",
+            p.orange,
+        ));
+    }
     for (index, finding) in draft.findings.iter().enumerate() {
+        if !session.filters().ai(&finding.severity) {
+            continue;
+        }
         let start = rows.len();
         rows.extend(item::header(finding, focus == index, width, skin));
         if focus == index {
@@ -110,6 +97,40 @@ pub(super) fn screen(
     let visible: Vec<_> = rows.into_iter().skip(offset).take(height).collect();
     frame.render_widget(Paragraph::new(visible), area);
     super::Window { width, height }
+}
+
+fn revision(frame: &mut Frame<'_>, mut area: Rect, draft: &DraftView, skin: Skin) -> Rect {
+    let p = skin.colors;
+    if draft.diff_truncated && area.height > 0 {
+        let warning = if draft.findings.is_empty() {
+            format!("{}{}No findings.", super::DIFF_WARNING, skin.separator())
+        } else {
+            super::DIFF_WARNING.to_owned()
+        };
+        let warning = Paragraph::new(warning).style(p.orange).bold();
+        frame.render_widget(warning, Rect { height: 1, ..area });
+        area.y += 1;
+        area.height -= 1;
+    }
+    if area.height > 0 {
+        let head = sanitize(&draft.head);
+        let freshness = sanitize(&draft.freshness);
+        let gap = skin.separator();
+        let (revision, style) = match freshness.strip_prefix("stale: ") {
+            Some(details) => (
+                format!("stale: reviewed {head:.12}{gap}{details}"),
+                p.orange.bold(),
+            ),
+            None if freshness.starts_with("current:") => (freshness, p.teal),
+            None => (format!("Reviewed {head:.12}{gap}{freshness}"), p.muted),
+        };
+        let lines = super::wrapped(&revision, area.width, 1 + u16::from(area.height >= 6));
+        let height = u16::try_from(lines.height()).unwrap_or(1);
+        frame.render_widget(Paragraph::new(lines).style(style), Rect { height, ..area });
+        area.y = area.y.saturating_add(height);
+        area.height -= height;
+    }
+    area
 }
 
 pub(super) fn item_rows(draft: &DraftView, focus: usize, width: usize, skin: Skin) -> usize {

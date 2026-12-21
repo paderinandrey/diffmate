@@ -13,7 +13,7 @@ pub(in crate::tui) struct Location {
     pub line: u32,
 }
 
-fn valid(sha: &str) -> bool {
+pub(in crate::tui) fn valid(sha: &str) -> bool {
     matches!(sha.len(), 40 | 64) && sha.bytes().all(|c| c.is_ascii_hexdigit())
 }
 

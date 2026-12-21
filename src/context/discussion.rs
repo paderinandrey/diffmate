@@ -56,6 +56,29 @@ fn render(d: &Discussion) -> String {
     format!("{marker}# Discussion\n\n{comments}{reviews}{threads}")
 }
 
+pub(crate) fn thread_snapshot(found: Discussion, head: &str) -> crate::store::records::Threads {
+    let mut threads = crate::store::records::Threads {
+        matched: found.head.as_deref() == Some(head),
+        truncated: found.truncated,
+        items: Vec::new(),
+    };
+    let mut budget = DISCUSSION_CAP;
+    for thread in found.threads {
+        let size = thread.comments.iter().fold(
+            128 + thread.id.as_ref().map_or(0, String::len)
+                + thread.path.as_ref().map_or(0, String::len),
+            |n, c| n + 64 + c.author.len() + c.body.len() + c.created_at.len(),
+        );
+        if size > budget {
+            threads.truncated = true;
+            break;
+        }
+        budget -= size;
+        threads.items.push(thread);
+    }
+    threads
+}
+
 pub(super) async fn collect<H: Gh>(
     gh: &H,
     pr: &PrRef,
@@ -64,27 +87,7 @@ pub(super) async fn collect<H: Gh>(
     match gh.discussion(pr).await {
         Ok(found) => {
             let markdown = cap_text("discussion.md", &render(&found), DISCUSSION_CAP);
-            let mut threads = crate::store::records::Threads {
-                matched: found.head.as_deref() == Some(head),
-                truncated: found.truncated,
-                items: Vec::new(),
-            };
-            let mut budget = DISCUSSION_CAP;
-            for thread in found.threads {
-                let size = thread
-                    .comments
-                    .iter()
-                    .fold(128 + thread.path.as_ref().map_or(0, String::len), |n, c| {
-                        n + 64 + c.author.len() + c.body.len() + c.created_at.len()
-                    });
-                if size > budget {
-                    threads.truncated = true;
-                    break;
-                }
-                budget -= size;
-                threads.items.push(thread);
-            }
-            (markdown, Some(threads))
+            (markdown, Some(thread_snapshot(found, head)))
         }
         Err(error) => (
             format!("Discussion unavailable: {}\n", reason(&error)),

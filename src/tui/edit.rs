@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use tokio::io::AsyncWriteExt;
 
 pub enum Piece {
+    Reply,
     Finding(crate::store::status::DraftFinding),
     Note { draft_id: i64, index: usize, text: String },
 }
@@ -16,6 +17,8 @@ pub enum Edited {
     Finding(String, String, PathBuf),
     Note(String, PathBuf),
     Message(&'static str),
+    RejectedReply(&'static str, PathBuf),
+    UnavailableReply(&'static str),
 }
 const FAILED: &str = "the editor could not be started";
 const SHAPE: &str = "the editor file must be a title, a blank line, and a body";
@@ -34,7 +37,18 @@ pub async fn run(editor: Option<&str>, cache: &Path, piece: &Piece, live: bool, 
     let outcome = spawn.launch(&argv, &path).await;
     drop(held);
     let saved = match outcome.as_ref() {
-        Ok(status) if status.success() => tokio::fs::read(&path).await.ok(),
+        Ok(status) if status.success() => match tokio::fs::read(&path).await {
+            Ok(bytes) => Some(bytes),
+            Err(error) if matches!(piece, Piece::Reply) => {
+                let reason = if error.kind() == io::ErrorKind::NotFound {
+                    "The editor removed the reply file. Nothing sent."
+                } else {
+                    "Could not read the edited reply. Nothing sent."
+                };
+                return Ok(Edited::UnavailableReply(reason));
+            }
+            Err(_) => None,
+        },
         _ => None,
     };
     let edit = match outcome {
@@ -50,16 +64,21 @@ pub async fn run(editor: Option<&str>, cache: &Path, piece: &Piece, live: bool, 
 fn changed(piece: &Piece, original: &[u8], got: &[u8], path: &Path) -> Edited {
     if got == original || got.iter().all(u8::is_ascii_whitespace) { return Edited::Same; }
     let Ok(text) = std::str::from_utf8(got) else {
-        return if matches!(piece, Piece::Note { .. }) { Edited::Same } else { Edited::Message(SHAPE) };
+        return match piece {
+            Piece::Reply => Edited::RejectedReply("Save your reply as UTF-8 text.", path.to_owned()),
+            Piece::Note { .. } => Edited::Same,
+            Piece::Finding(_) => Edited::Message(SHAPE),
+        };
     };
     match (piece, text.split_once("\n\n")) {
-        (Piece::Note { .. }, _) => Edited::Note(text.to_string(), path.to_path_buf()),
+        (Piece::Note { .. } | Piece::Reply, _) => Edited::Note(text.to_string(), path.to_path_buf()),
         (_, Some((title, body))) if !title.is_empty() => Edited::Finding(title.to_string(), body.to_string(), path.to_path_buf()),
         _ => Edited::Message(SHAPE),
     }
 }
 fn named(cache: &Path, piece: &Piece, file_seq: &mut u64) -> Option<PathBuf> {
     let name = match piece {
+        Piece::Reply => "thread-reply".into(),
         Piece::Finding(finding) => finding.id.clone(),
         Piece::Note { draft_id, index, .. } => format!("note-{draft_id}-{index}"),
     };
@@ -73,6 +92,7 @@ fn bytes(piece: &Piece) -> Vec<u8> {
     match piece {
         Piece::Finding(finding) => format!("{}\n\n{}", finding.title, finding.body).into_bytes(),
         Piece::Note { text, .. } => text.as_bytes().to_vec(),
+        Piece::Reply => Vec::new(),
     }
 }
 async fn write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {

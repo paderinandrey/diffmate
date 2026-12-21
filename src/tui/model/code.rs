@@ -5,6 +5,9 @@ use ratatui::crossterm::event::KeyCode;
 
 impl Session {
     pub(super) async fn attach_viewer(&mut self, store: &Store, draft: &DraftView) {
+        self.action_report = None;
+        self.filter_menu = None;
+        self.list_filters = super::Filters::default();
         self.viewer = match Viewer::open(store, draft, self.skin.colors.text.fg.is_some()).await {
             Ok(viewer) => viewer,
             Err(error) => {
@@ -24,7 +27,7 @@ impl Session {
             return false;
         };
         let Some(view) = self.viewer.as_mut() else {
-            if matches!(key, Tab | BackTab | Char('v')) {
+            if matches!(key, Tab | BackTab | Char('v' | 'f' | 't' | 'T' | '{' | '}')) {
                 self.set_notice(
                     "Diff unavailable for this draft. Run review --force to capture it.".into(),
                 );
@@ -32,7 +35,23 @@ impl Session {
             }
             return false;
         };
-        if matches!(key, Tab | BackTab) || (view.active && key == Esc) {
+        if matches!(key, Char('G' | 'H')) {
+            return false;
+        }
+        if view.in_tree() || key == Char('f') {
+            if key == Char('?') {
+                return false;
+            }
+            if let Err(message) = view.tree_key(key, &draft) {
+                self.set_notice(message.into());
+                return true;
+            }
+        } else if let Char(ch @ ('t' | 'T' | '{' | '}')) = key {
+            if let Err(message) = view.jump(&draft, ch) {
+                self.set_notice(message.into());
+                return true;
+            }
+        } else if matches!(key, Tab | BackTab) || (view.active && key == Esc) {
             view.active = !view.active;
             view.follow(&draft, self.focus);
         } else if key == Char('v') {
@@ -40,12 +59,7 @@ impl Session {
             view.paired = !view.paired;
         } else if !view.active {
             return false;
-        } else if view.navigate(key, &draft) {
-            if let Some(i) = view.agent() {
-                self.focus = i;
-                self.scroll = 0;
-            }
-        } else {
+        } else if !view.navigate(key, &draft) {
             match key {
                 Char('k' | 'd' | 'e') if view.agent() != Some(self.focus) => {
                     self.set_notice("Select an AI finding to keep, drop or edit it.".into());
@@ -59,6 +73,13 @@ impl Session {
                 _ => {}
             }
             return false;
+        }
+        if !view.in_tree()
+            && view.active
+            && let Some(i) = view.agent()
+        {
+            self.focus = i;
+            self.scroll = 0;
         }
         self.panel_generation += 1;
         true

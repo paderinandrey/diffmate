@@ -1,43 +1,43 @@
 ---
 gsd_state_version: "1.0"
-milestone: v1.1
-milestone_name: Interactive Review
-status: Awaiting owner review
-stopped_at: Phase 6 implemented and verified locally
-last_updated: "2026-12-20T16:41:26Z"
-last_activity: 2026-12-20
-last_activity_desc: Interactive review passed local verification
-state_head: cccc67652f616743aeede9f9d84279152490051c
+milestone: v1.2
+milestone_name: Files and discussions
+status: Awaiting review
+stopped_at: Phase 10 verified locally
+last_updated: "2026-12-21T01:34:17Z"
+last_activity: 2026-12-21
+last_activity_desc: Verified reply, resolve and reopen with a local GitHub CLI fixture
+state_head: 878bc6b4cbeffc8e5551e6d9a6cfd627c8ef9616
 progress:
-  total_phases: 1
-  completed_phases: 1
-  total_plans: 1
-  completed_plans: 1
+  total_phases: 4
+  completed_phases: 4
+  total_plans: 4
+  completed_plans: 4
   percent: 100
-current_phase: 6
+current_phase: 10
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-20)
+See: .planning/PROJECT.md (updated 2026-12-21)
 
 **Core value:** Every PR where my review is directly requested gets an honest, ready-to-read draft without manual steps, and nothing reaches GitHub under my name until I act.
-**Current focus:** v1.1 Interactive Review.
+**Current focus:** v1.2 Files and discussions.
 **Source of truth:** SPEC.md wins over every file under .planning/
 
 ## Current Position
 
-Phase: 6, Interactive Review
-Plan: [06-01](phases/06-interactive-review/06-01-PLAN.md)
-Status: [Local verification complete](phases/06-interactive-review/06-01-SUMMARY.md), awaiting owner review
-Last activity: 2026-12-20
+Phase: 10, Thread actions
+Plan: [10-01](phases/10-thread-actions/10-01-PLAN.md)
+Status: [Thread actions verified locally](phases/10-thread-actions/10-01-SUMMARY.md). Release pending.
+Last activity: 2026-12-21
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 44
+- Total plans completed: 48
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -51,6 +51,10 @@ Last activity: 2026-12-20
 | 03 | 8 | - | - |
 | 2 | 10 | - | - |
 | 06 | 1 | - | - |
+| 07 | 1 | - | - |
+| 08 | 1 | - | - |
+| 09 | 1 | - | - |
+| 10 | 1 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -186,10 +190,10 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-20T16:41:26Z
-Stopped at: Phase 6 implemented and verified locally
-Resume file: .planning/phases/06-interactive-review/06-01-SUMMARY.md
+Last session: 2026-12-21T01:34:17Z
+Stopped at: Phase 10 verified locally
+Resume file: .planning/phases/10-thread-actions/10-01-SUMMARY.md
 
 ## Operator Next Steps
 
-- Review the interactive draft viewer before release.
+- Review the v1.2 changes and schedule live acceptance on a designated fixture PR.

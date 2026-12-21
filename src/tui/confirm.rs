@@ -9,6 +9,7 @@ pub(super) enum Purpose {
     Discard(crate::pr_url::PrRef),
     Cancel(String),
     Send(Offer),
+    Thread(Box<super::threads::Offer>),
     Abandon(String),
 }
 
@@ -102,6 +103,10 @@ pub(super) fn draw(
     mut area: Rect,
     skin: super::style::Skin,
 ) {
+    if let Purpose::Thread(action) = &confirm.purpose {
+        super::threads::preview(frame, area, skin, confirm, action);
+        return;
+    }
     let p = skin.colors;
     if area.height >= 6 && !matches!(confirm.purpose, Purpose::Send(_)) {
         frame.render_widget(

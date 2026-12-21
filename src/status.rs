@@ -16,6 +16,7 @@ pub(crate) mod freshness;
 #[cfg(test)]
 mod tests;
 mod when;
+pub(crate) use when::ago;
 
 const HEAD_TIMEOUT: Duration = Duration::from_secs(5);
 

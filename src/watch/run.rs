@@ -40,7 +40,7 @@ pub(super) async fn jobs<G: Git, H: Gh, A: Agent>(
             if stop {
                 return Ok(());
             }
-        } else if store.next_service_job(now_ms()).await?.is_some() {
+        } else if store.next_service_job(now_ms()).await?.is_some() || store.thread_work().await? {
             tokio::select! {
                 biased;
                 _ = signals.next(StopReason::Shutdown) => {

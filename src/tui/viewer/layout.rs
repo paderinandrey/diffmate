@@ -21,10 +21,19 @@ pub(super) enum Entry {
 
 impl Viewer {
     pub(super) fn rebuild(&mut self, draft: &DraftView) {
-        let file = self.current();
+        self.entries = self.entries_for(self.file, draft);
+    }
+
+    pub(super) fn entries_for(&self, index: usize, draft: &DraftView) -> Vec<Entry> {
+        let file = if index == self.file {
+            self.current()
+        } else {
+            &self.files[index]
+        };
         let mut notes: HashMap<(&str, u32), Vec<Note>> = HashMap::new();
         for (i, f) in draft.findings.iter().enumerate() {
-            if f.path.as_ref() == Some(&file.name)
+            if self.filters.ai(&f.severity)
+                && f.path.as_ref() == Some(&file.name)
                 && let (Some(side), Some(n)) = (
                     f.side.as_deref(),
                     f.line.and_then(|v| u32::try_from(v).ok()),
@@ -38,10 +47,11 @@ impl Viewer {
             && let Some(discussion) = &self.threads
         {
             for (i, t) in discussion.items.iter().enumerate() {
+                if !self.filters.thread(t) {
+                    continue;
+                }
                 if t.path.as_ref() != Some(&file.name) {
-                    if self.file == 0
-                        && !self.files.iter().any(|f| Some(&f.name) == t.path.as_ref())
-                    {
+                    if index == 0 && !self.files.iter().any(|f| Some(&f.name) == t.path.as_ref()) {
                         detached.push(i);
                     }
                     continue;
@@ -80,6 +90,6 @@ impl Viewer {
         }
         detached.sort_unstable();
         entries.extend(detached.into_iter().map(Entry::Detached));
-        self.entries = entries;
+        entries
     }
 }

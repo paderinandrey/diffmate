@@ -41,6 +41,7 @@ impl Store {
                     .jobs
                     .push((job.id, resolve::description(&next, &failure)));
             }
+            super::thread_actions::recover(&tx)?;
             stopped.jobs.extend(service::settle(&tx, now)?);
             tx.commit()?;
             Ok(stopped)

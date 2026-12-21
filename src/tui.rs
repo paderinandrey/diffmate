@@ -1,6 +1,7 @@
 mod confirm;
 mod draw;
 mod edit;
+mod filters;
 mod follow;
 mod input;
 mod keys;
@@ -10,10 +11,12 @@ mod open;
 mod panel;
 mod post;
 mod reader;
+mod refresh;
 mod runner;
 mod search;
 mod spawn;
 mod style;
+mod threads;
 mod viewer;
 
 #[cfg(test)]
@@ -169,7 +172,8 @@ async fn service<H: crate::gh::Gh, G: crate::git::Git>(
     session.watching =
         crate::lock::holder(session.lock_path()).await == Some(crate::lock::Role::Watch);
     session.reload(store).await?;
-    follow::refresh(session, store).await
+    follow::refresh(session, store).await?;
+    Box::pin(threads::follow(session, store, mode)).await
 }
 
 type LiveReader<'a> = (
@@ -220,6 +224,9 @@ async fn apply<H: crate::gh::Gh, G: crate::git::Git>(
             Ok(false)
         }
         keys::Command::Edit => edit_key(session, store, reader).await,
+        keys::Command::Reply => Box::pin(threads::start(session, mode, reader, true)).await,
+        keys::Command::ToggleThread => Box::pin(threads::start(session, mode, reader, false)).await,
+        keys::Command::RefreshThreads => Box::pin(refresh::run(session, store, mode, reader)).await,
         keys::Command::Context => {
             Box::pin(session.source(mode, false)).await;
             Ok(false)
@@ -233,6 +240,7 @@ async fn apply<H: crate::gh::Gh, G: crate::git::Git>(
             session.ask_discard();
             Ok(false)
         }
+        keys::Command::History => thread_history(session, store).await,
         keys::Command::OpenPr => {
             session.open_pull().await?;
             Ok(false)
@@ -273,6 +281,19 @@ async fn apply<H: crate::gh::Gh, G: crate::git::Git>(
         }
         keys::Command::Ignored => Ok(false),
     }
+}
+
+async fn thread_history(session: &mut Session, store: &Store) -> Result<bool, Error> {
+    if let Some(row) = session.rows.get(session.selected) {
+        let receipts = store.thread_history(row.target_id).await?;
+        session.panel = Some(panel::Panel::history(
+            session.skin,
+            row.label.clone(),
+            receipts,
+        ));
+        session.panel_generation += 1;
+    }
+    Ok(false)
 }
 
 async fn source_key<H, G: crate::git::Git>(

@@ -1,13 +1,17 @@
 mod arrange;
 mod file;
+mod filters;
 mod focus;
 mod highlight;
+mod jump;
 mod layout;
 mod movement;
+mod refresh;
 mod render;
 pub(super) mod source;
 #[cfg(test)]
 mod tests;
+mod tree;
 
 use crate::error::Error;
 use crate::pr_url::PrRef;
@@ -20,7 +24,10 @@ use std::collections::HashSet;
 
 pub(super) struct Viewer {
     files: Vec<File>,
-    threads: Option<Threads>,
+    tree: Option<tree::Tree>,
+    pub(super) threads: Option<Threads>,
+    pub(super) filters: super::filters::Filters,
+    refreshed_at: Option<i64>,
     pr: PrRef,
     head: String,
     base: String,
@@ -65,7 +72,7 @@ impl Viewer {
             .collect();
         if files.is_empty() {
             files.push(File {
-                name: "No text changes".into(),
+                name: String::new(),
                 old: None,
                 new: None,
                 rows: vec![],
@@ -73,7 +80,10 @@ impl Viewer {
         }
         Self {
             files,
+            tree: None,
             threads: data.threads,
+            filters: super::filters::Filters::default(),
+            refreshed_at: None,
             pr: data.pr,
             head: data.head,
             base: data.base,

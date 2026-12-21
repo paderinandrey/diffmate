@@ -1,3 +1,5 @@
+mod actions;
+pub(crate) use actions::{Access, Action};
 mod checks;
 mod discussion;
 mod meta;
@@ -56,6 +58,23 @@ pub(crate) trait Gh {
         Self: Sized,
     {
         let _ = pr;
+        unsupported(self)
+    }
+    fn thread_client(&self) -> impl Future<Output = Result<Option<Self>, Error>> + Send
+    where
+        Self: Sized,
+    {
+        unsupported(self)
+    }
+    fn update_thread(
+        &self,
+        id: &str,
+        action: &Action,
+    ) -> impl Future<Output = Result<(), Error>> + Send
+    where
+        Self: Sized,
+    {
+        let _ = (id, action);
         unsupported(self)
     }
     fn create_review(
@@ -189,6 +208,13 @@ impl Gh for GhCli {
         reviews::list_my_reviews(self, pr).await
     }
 
+    async fn thread_client(&self) -> Result<Option<Self>, Error> {
+        actions::bind(self).await.map(Some)
+    }
+
+    async fn update_thread(&self, id: &str, action: &Action) -> Result<(), Error> {
+        actions::send(self, id, action).await
+    }
     async fn create_review(
         &self,
         pr: &PrRef,

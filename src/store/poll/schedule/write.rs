@@ -6,16 +6,16 @@ pub(super) fn note(
     tx: &Transaction,
     target: TargetId,
     head: Option<&str>,
+    read_started: i64,
     now: i64,
-) -> rusqlite::Result<()> {
-    let Some(head) = head else {
-        return Ok(());
-    };
-    tx.execute(
-        "UPDATE targets SET head_sha = ?1, head_checked_at = ?2 WHERE id = ?3",
-        params![head, now, target],
-    )
-    .map(drop)
+) -> rusqlite::Result<Option<String>> {
+    let Some(head) = head else { return Ok(None) };
+    if crate::store::targets::record_observed_head(tx, target, head, read_started, now)? {
+        return Ok(Some(head.to_owned()));
+    }
+    tx.query_row("SELECT head_sha FROM targets WHERE id=?1", [target], |r| {
+        r.get(0)
+    })
 }
 
 pub(super) fn reset(

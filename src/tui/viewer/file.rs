@@ -70,6 +70,7 @@ impl File {
     pub fn label(&self) -> String {
         match (&self.old, &self.new) {
             (Some(a), Some(b)) if a != b => format!("{} -> {}", sanitize(a), sanitize(b)),
+            _ if self.name.is_empty() => "No text changes".into(),
             _ => sanitize(&self.name),
         }
     }

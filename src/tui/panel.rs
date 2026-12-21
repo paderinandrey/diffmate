@@ -5,15 +5,79 @@ mod view;
 use super::{draw, style::Skin};
 use ratatui::{crossterm::event::KeyCode, style::Style, text::Line};
 
+enum Kind {
+    Help,
+    Preview,
+    History(String),
+    Recovery,
+}
+
 pub(super) struct Panel {
-    preview: bool,
+    kind: Kind,
     lines: Vec<(Style, String)>,
     offset: usize,
 }
 
 impl Panel {
+    pub fn recovery(skin: Skin, reason: &str, path: &std::path::Path) -> Self {
+        let p = skin.colors;
+        Self {
+            kind: Kind::Recovery,
+            lines: vec![
+                (p.orange.bold(), reason.into()),
+                (p.teal, "Saved at".into()),
+                (p.text, crate::render::sanitize(&path.to_string_lossy())),
+            ],
+            offset: 0,
+        }
+    }
+
+    pub fn history(
+        skin: Skin,
+        label: String,
+        receipts: Vec<crate::store::thread_actions::Receipt>,
+    ) -> Self {
+        use crate::render::sanitize;
+        let p = skin.colors;
+        let mut lines = Vec::new();
+        if receipts.is_empty() {
+            lines.push((p.muted, "No thread actions for this pull request.".into()));
+        }
+        let now = crate::store::now_ms();
+        for row in receipts {
+            let r = row.report;
+            let color = match r.state.as_str() {
+                "unknown" | "failed" => p.orange,
+                "succeeded" => p.teal,
+                _ => p.accent,
+            };
+            let age = crate::status::ago(now.saturating_sub(row.created));
+            lines.push((
+                color.bold(),
+                sanitize(&format!(
+                    "#{}  {}  /  {}  /  {age}",
+                    r.id, row.action, r.state
+                )),
+            ));
+            lines.push((
+                p.muted,
+                sanitize(&format!(
+                    "Draft #{}   @{}   {}   {}",
+                    row.draft, row.login, row.path, row.thread
+                )),
+            ));
+            lines.push((p.text, sanitize(&r.message)));
+            lines.push((p.text, String::new()));
+        }
+        Self {
+            kind: Kind::History(label),
+            lines,
+            offset: 0,
+        }
+    }
+
     pub fn is_preview(&self) -> bool {
-        self.preview
+        matches!(self.kind, Kind::Preview)
     }
 
     fn rows(&self, width: usize) -> impl Iterator<Item = Line<'_>> {
@@ -24,7 +88,8 @@ impl Panel {
 
     pub fn handle(&mut self, code: KeyCode, width: usize, height: usize) -> bool {
         if matches!(code, KeyCode::Esc | KeyCode::Char('?'))
-            || (self.preview && code == KeyCode::Char('p'))
+            || (self.is_preview() && code == KeyCode::Char('p'))
+            || (matches!(self.kind, Kind::History(_)) && code == KeyCode::Char('H'))
         {
             return true;
         }

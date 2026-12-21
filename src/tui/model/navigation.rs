@@ -5,6 +5,9 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 impl Session {
     pub(in crate::tui) fn navigate(&mut self, key: KeyEvent) -> Result<bool, Error> {
+        if self.scroll_thread(key.code) {
+            return Ok(true);
+        }
         if self.confirming()
             || key
                 .modifiers
@@ -25,7 +28,7 @@ impl Session {
             }
             return Ok(true);
         }
-        if self.diff_key(key.code) {
+        if self.filter_key(key.code) || self.diff_key(key.code) {
             return Ok(true);
         }
         match key.code {
@@ -49,7 +52,7 @@ impl Session {
                     self.span().saturating_sub(1)
                 };
                 if self.on_draft() {
-                    self.focus = index;
+                    self.focus = self.visible_edge(key.code == KeyCode::End);
                     self.scroll = 0;
                 } else {
                     self.selected = index;
@@ -90,12 +93,17 @@ impl Session {
                     (start + n - step) % n
                 }
             })
-            .find(|&i| draft.findings[i].decision == "undecided");
+            .find(|&i| draft.findings[i].decision == "undecided" && self.visible(i));
         if let Some(index) = found {
             self.focus = index;
             self.scroll = 0;
         } else {
-            self.set_notice("No undecided findings.".into());
+            let notice = if self.filters().hides_undecided(draft) {
+                "No visible undecided findings. Press 0 to reset filters."
+            } else {
+                "No undecided findings."
+            };
+            self.set_notice(notice.into());
         }
     }
 }

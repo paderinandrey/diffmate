@@ -34,13 +34,26 @@ impl Panel {
                 "Diff",
                 &[
                     "Tab                 Switch between findings and code",
+                    "f                   Open the changed-file tree",
+                    "F / 0               Filter review notes / reset filters",
+                    "                    Author matches the opening comment",
+                    "Up/Down, Left/Right Select entries, fold or expand folders",
+                    "Enter, f / Esc      Open selection or return without changes",
+                    "{ / }               Previous / next inline AI finding",
+                    "t / T               Next / previous open or filtered GitHub thread",
                     "Up / Down           Move between lines and inline comments",
                     "Left / Right        Scroll code horizontally",
                     ", / .               Previous / next file",
                     "Enter               Fold or expand an inline comment",
                     "k / d / e           Keep, drop or edit the selected AI finding",
                     "v                   Toggle unified and side by side",
-                    "g                   Toggle the GitHub discussion snapshot",
+                    "g                   Toggle GitHub threads",
+                    "G                   Refresh GitHub threads for this draft",
+                    "H                   Action history for this PR across drafts",
+                    "R                   Reply to the selected thread in $EDITOR",
+                    "X                   Resolve or reopen the selected thread",
+                    "                    Right then Enter to confirm, Esc cancels",
+                    "Esc during refresh  Cancel and keep current threads",
                     "Space               Toggle 30 lines of context",
                     "O                   Open a private copy at this revision",
                     "Esc                 Return to findings",
@@ -69,7 +82,7 @@ impl Panel {
             lines.push((p.muted, String::new()));
         }
         Self {
-            preview: false,
+            kind: super::Kind::Help,
             lines,
             offset: 0,
         }
