@@ -40,7 +40,7 @@ async fn execute(config: &AppConfig) -> Result<(), Error> {
     let deps = Deps {
         git: GitCli::new(&config.env),
         gh: GhCli::new(&config.env),
-        agent: ClaudeCli::new(&config.env)?,
+        agent: ClaudeCli::new(&config.env)?.with_output(config.settings.grok_output),
         settings: config.settings.clone(),
     };
     let path = config.paths.lock();

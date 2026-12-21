@@ -43,13 +43,24 @@ fn print_line(text: &str) {
 
 pub(crate) async fn run(config: &AppConfig) -> ExitCode {
     let auth = gh_auth::Live::new(config);
-    let agent = grok::Live::new(config);
+    let (storage, mode) = storage::check(config).await;
+    let agent = grok::Live::new(config, mode);
+    let (schema, rejected) = schema::check(config).await;
+    let mut grok = grok::check(&agent).await;
+    if grok.passed && mode == crate::config::GrokOutput::Cursor {
+        grok = Check::pass("grok: ok — cursor mode, local JSON validation (no model call)");
+    } else if grok.passed && rejected {
+        grok = Check::fail(format!(
+            "grok: last review failed — {}",
+            crate::agent::envelope::CURSOR_REJECTION
+        ));
+    }
     let checks = [
         gh_auth::check(&auth).await,
-        grok::check(&agent).await,
-        storage::check(config).await,
+        grok,
+        storage,
         lock_line::check(config).await,
-        schema::check(config).await,
+        schema,
     ];
     let passed = checks.iter().all(|check| check.passed);
     for check in &checks {

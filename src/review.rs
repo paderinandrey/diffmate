@@ -40,7 +40,7 @@ async fn execute(config: &AppConfig, pr: &PrRef, force: bool) -> Result<ExitCode
     let deps = Deps {
         git: GitCli::new(&config.env),
         gh: GhCli::new(&config.env),
-        agent: ClaudeCli::new(&config.env)?,
+        agent: ClaudeCli::new(&config.env)?.with_output(config.settings.grok_output),
         settings: config.settings.clone(),
     };
     let store = Store::open(&config.paths).await?;

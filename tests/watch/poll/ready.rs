@@ -80,3 +80,42 @@ fn a_failed_search_does_not_change_request_seen() {
             .all(|call| call.first().is_some_and(|arg| arg != "pr"))
     );
 }
+#[test]
+fn automatic_cursor_review_uses_the_configured_output_contract() {
+    use crate::support::fake_claude::output_json;
+    let sandbox = crate::support::sandbox::Sandbox::new();
+    config(
+        &sandbox,
+        "grok_output = \"cursor\"\npoll_interval_seconds = 60\ndebounce_seconds = 1\n",
+    );
+    with_pr(&sandbox);
+    sandbox.gh.route("search prs", &search_hit(false));
+    sandbox.claude.set_run(
+        &serde_json::json!({
+            "type":"result","subtype":"success","is_error":false,
+            "result":output_json(&[],None,&[])
+        })
+        .to_string(),
+        0,
+    );
+    let mut watch = super::sync::Running::spawn(&sandbox);
+    watch.wait_until(|_| {
+        super::sync::query(
+            &sandbox,
+            "SELECT count(*) FROM jobs WHERE state IN ('succeeded','failed')",
+        ) == 1
+    });
+    watch.stop();
+    let db = database(&sandbox);
+    assert_eq!(
+        count(
+            &db,
+            "SELECT count(*) FROM runs WHERE state='succeeded' AND result='no_findings'"
+        ),
+        1
+    );
+    assert_eq!(count(&db, "SELECT count(*) FROM drafts"), 1);
+    let calls = sandbox.claude.run_calls();
+    assert_eq!(calls.len(), 1);
+    assert!(!calls[0].argv.iter().any(|a| a == "--json-schema"));
+}

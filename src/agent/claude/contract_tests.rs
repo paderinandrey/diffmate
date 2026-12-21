@@ -62,3 +62,26 @@ fn user_prompt_names_only_the_context_dir() {
         b.replace("/runs/22/context", "@")
     );
 }
+#[test]
+fn cursor_keeps_rules_and_isolation_without_a_schema_argument() {
+    let request = request();
+    let rules = rules(&request);
+    let cli = ClaudeCli::new(&inherited(&[])).unwrap();
+    let mut native = cli.args_for(&request, &rules);
+    let cursor = cli
+        .with_output(crate::config::GrokOutput::Cursor)
+        .args_for(&request, &rules);
+    let idx = native.iter().position(|v| v == "--json-schema").unwrap();
+    native.drain(idx..idx + 2);
+    assert!(
+        cursor[1]
+            .to_string_lossy()
+            .contains("exactly one JSON object")
+    );
+    assert!(
+        cursor[1]
+            .to_string_lossy()
+            .starts_with(native[1].to_str().unwrap())
+    );
+    assert_eq!(&native[2..], &cursor[2..]);
+}

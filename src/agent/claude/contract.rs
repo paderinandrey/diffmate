@@ -1,5 +1,6 @@
 use super::ClaudeCli;
 use crate::agent::AgentRequest;
+use crate::config::GrokOutput;
 use std::ffi::OsString;
 use std::path::Path;
 
@@ -72,11 +73,13 @@ pub(crate) fn production_args(
     request: &AgentRequest,
     cli_schema: &str,
     rules: &str,
+    output: GrokOutput,
 ) -> Vec<OsString> {
-    let mut args = vec![
-        OsString::from("-p"),
-        user_prompt(&request.context_dir).into(),
-    ];
+    let mut prompt = user_prompt(&request.context_dir);
+    if output == GrokOutput::Cursor {
+        prompt.push_str(" Your final answer must contain exactly one JSON object. Start with { and end with }. Do not use Markdown fences, commentary or a second document.");
+    }
+    let mut args = vec![OsString::from("-p"), prompt.into()];
     let flags = [
         "--tools",
         "read_file,grep,list_dir",
@@ -90,10 +93,12 @@ pub(crate) fn production_args(
         "dontAsk",
         "--output-format",
         "streaming-messages-json",
-        "--json-schema",
     ];
     args.extend(flags.map(OsString::from));
-    args.push(cli_schema.into());
+    if output == GrokOutput::Native {
+        args.push("--json-schema".into());
+        args.push(cli_schema.into());
+    }
     args.push("--rules".into());
     args.push(rules.into());
     args

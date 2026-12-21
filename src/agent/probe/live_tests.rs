@@ -12,7 +12,7 @@ async fn live_help_lists_the_production_flags() {
         .await
         .unwrap()
         .unwrap();
-    check_flags(program, cli.env_vars(), None)
+    check_flags(program, cli.output, cli.env_vars(), None)
         .await
         .unwrap()
         .unwrap();

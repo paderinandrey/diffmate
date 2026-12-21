@@ -1,23 +1,30 @@
 use super::Check;
 use crate::app::AppConfig;
+use crate::config::GrokOutput;
 use std::fs::Metadata;
 use std::io;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::Path;
 
-pub(super) async fn check(config: &AppConfig) -> Check {
+pub(super) async fn check(config: &AppConfig) -> (Check, GrokOutput) {
     let state = config.paths.state_dir().to_path_buf();
     let cache = config.paths.cache_dir().to_path_buf();
     let file = config.config_file.clone();
     let reported = tokio::task::spawn_blocking(move || problems(&state, &cache, &file)).await;
     match reported {
-        Ok(problems) if problems.is_empty() => Check::pass("storage: ok"),
-        Ok(problems) => Check::fail(format!("storage: {}", problems.join(" "))),
-        Err(error) => Check::fail(format!("storage: {error}")),
+        Ok((problems, mode)) if problems.is_empty() => (Check::pass("storage: ok"), mode),
+        Ok((problems, mode)) => (
+            Check::fail(format!("storage: {}", problems.join(" "))),
+            mode,
+        ),
+        Err(error) => (
+            Check::fail(format!("storage: {error}")),
+            GrokOutput::default(),
+        ),
     }
 }
 
-fn problems(state: &Path, cache: &Path, file: &Path) -> Vec<String> {
+fn problems(state: &Path, cache: &Path, file: &Path) -> (Vec<String>, GrokOutput) {
     let mut found = Vec::new();
     if let Some(problem) = directory(state) {
         found.push(problem);
@@ -25,10 +32,14 @@ fn problems(state: &Path, cache: &Path, file: &Path) -> Vec<String> {
     if let Some(problem) = directory(cache) {
         found.push(problem);
     }
-    if let Err(error) = crate::config::load(file) {
-        found.push(error.to_string());
-    }
-    found
+    let mode = match crate::config::load(file) {
+        Ok(settings) => settings.grok_output,
+        Err(error) => {
+            found.push(error.to_string());
+            GrokOutput::default()
+        }
+    };
+    (found, mode)
 }
 
 fn directory(path: &Path) -> Option<String> {

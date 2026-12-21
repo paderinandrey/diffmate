@@ -1,3 +1,5 @@
+#[cfg(test)]
+mod cursor_tests;
 mod fields;
 #[cfg(test)]
 mod golden_tests;
@@ -12,12 +14,30 @@ mod tests;
 
 use super::schema::Schemas;
 use super::{AgentOutcome, FailureDetail, FailureKind, ReviewOutput, ReviewStatus};
+use crate::config::GrokOutput;
 use crate::proc::{Captured, excerpt};
 use crate::store::records::Metrics;
 use fields::Fields;
 use serde_json::Value;
 
 const RETRIES_EXHAUSTED: &str = "error_max_structured_output_retries";
+
+pub(crate) fn cursor_rejection(detail: &FailureDetail) -> bool {
+    detail.subtype.as_deref() == Some("error_during_execution")
+        && detail.is_error == Some(true)
+        && detail
+            .errors
+            .as_ref()
+            .and_then(|v| v.get(0))
+            .and_then(Value::as_str)
+            .is_some_and(|s| {
+                s.starts_with(
+                    "outputSchema (--json-schema) does not apply to Cursor-managed inference",
+                )
+            })
+}
+
+pub(crate) const CURSOR_REJECTION: &str = "Cursor-managed inference rejected --json-schema. Set grok_output = \"cursor\" in ~/.config/diffmate/config.toml and restart watch.";
 
 fn failed(kind: FailureKind, detail: FailureDetail, metrics: Metrics) -> AgentOutcome {
     AgentOutcome::Failed {
@@ -27,25 +47,65 @@ fn failed(kind: FailureKind, detail: FailureDetail, metrics: Metrics) -> AgentOu
     }
 }
 
-fn structured(fields: &Fields, schemas: &Schemas) -> Result<(ReviewOutput, Value), String> {
+fn native(fields: &Fields) -> Result<Value, String> {
     let value = match fields.get("structured_output") {
         None | Some(Value::Null) => return Err("success envelope has no structured_output".into()),
         Some(Value::String(text)) => serde_json::from_str(text)
             .map_err(|error| format!("structured_output is a string that is not JSON: {error}"))?,
         Some(other) => other.clone(),
     };
-    if let Err(why) = schemas.check(&value) {
-        return Err(format!("structured_output violates the schema: {why}"));
-    }
-    let output = serde_json::from_value::<ReviewOutput>(value.clone());
-    let output = output.map_err(|error| error.to_string())?;
+    Ok(value)
+}
+
+fn structured(
+    fields: &Fields,
+    schemas: &Schemas,
+    mode: GrokOutput,
+) -> Result<(ReviewOutput, Value), String> {
+    let (output, value) = match mode {
+        GrokOutput::Native => {
+            let value = native(fields)?;
+            schemas
+                .check(&value)
+                .map_err(|why| format!("structured_output violates the schema: {why}"))?;
+            let output = serde_json::from_value::<ReviewOutput>(value.clone())
+                .map_err(|error| error.to_string())?;
+            (output, value)
+        }
+        GrokOutput::Cursor => {
+            if fields.get("type").and_then(Value::as_str) != Some("result") {
+                return Err("Cursor response has no final result envelope".into());
+            }
+            let text = fields
+                .get("result")
+                .and_then(Value::as_str)
+                .ok_or("Cursor result must be a JSON string")?;
+            let value: Value = serde_json::from_str(text)
+                .map_err(|_| "Cursor result must contain exactly one JSON document")?;
+            schemas
+                .check(&value)
+                .map_err(|_| "Cursor result violates the review schema")?;
+            let output: ReviewOutput = serde_json::from_str(text)
+                .map_err(|_| "Cursor result contains duplicate or invalid fields")?;
+            (output, value)
+        }
+    };
     if (output.status == ReviewStatus::Findings) == output.findings.is_empty() {
         return Err("status disagrees with findings".into());
     }
     Ok((output, value))
 }
 
-pub(crate) fn classify(captured: &Captured, schemas: &Schemas) -> AgentOutcome {
+#[cfg(test)]
+fn classify(captured: &Captured, schemas: &Schemas) -> AgentOutcome {
+    classify_for(captured, schemas, GrokOutput::Native)
+}
+
+pub(crate) fn classify_for(
+    captured: &Captured,
+    schemas: &Schemas,
+    mode: GrokOutput,
+) -> AgentOutcome {
     let exit_code = captured.status.code();
     let stderr = excerpt(&captured.stderr, 500);
     let mut detail = FailureDetail {
@@ -75,6 +135,10 @@ pub(crate) fn classify(captured: &Captured, schemas: &Schemas) -> AgentOutcome {
         detail.message = "Grok CLI is not authenticated".into();
         return failed(FailureKind::CliError, detail, metrics);
     }
+    if cursor_rejection(&detail) {
+        detail.message = CURSOR_REJECTION.into();
+        return failed(FailureKind::AgentError, detail, metrics);
+    }
     if fields.subtype() == Some(RETRIES_EXHAUSTED) {
         detail.message = "the agent could not produce schema-valid output".into();
         return failed(FailureKind::InvalidOutput, detail, metrics);
@@ -89,7 +153,7 @@ pub(crate) fn classify(captured: &Captured, schemas: &Schemas) -> AgentOutcome {
         detail.message = "success envelope has no boolean is_error".into();
         return failed(FailureKind::InvalidOutput, detail, metrics);
     }
-    match structured(&fields, schemas) {
+    match structured(&fields, schemas, mode) {
         Ok((output, raw)) => AgentOutcome::Succeeded {
             output,
             raw,

@@ -54,11 +54,20 @@ pub(crate) fn parse_version(stdout: &str) -> Option<(u32, u32, u32)> {
     stdout.lines().next()?.split_whitespace().find_map(triple)
 }
 
-pub(crate) fn interpret_help(stdout: &[u8], exit_code: Option<i32>) -> Result<(), Refusal> {
+pub(crate) fn interpret_help(
+    stdout: &[u8],
+    exit_code: Option<i32>,
+    output: crate::config::GrokOutput,
+) -> Result<(), Refusal> {
     let text = String::from_utf8_lossy(stdout);
     let refused = |message: String| refuse(message, exit_code, stdout);
     if exit_code == Some(0) {
-        if let Some(flag) = HELP_FLAGS.iter().find(|flag| !text.contains(*flag)) {
+        if let Some(flag) = HELP_FLAGS
+            .iter()
+            .copied()
+            .filter(|flag| *flag != "--json-schema" || output == crate::config::GrokOutput::Native)
+            .find(|flag| !text.contains(*flag))
+        {
             return Err(refused(format!("Grok CLI does not support {flag}")));
         }
         return Ok(());
