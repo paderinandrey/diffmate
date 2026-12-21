@@ -39,7 +39,7 @@ pub(super) async fn invoke(cli: &ClaudeCli, request: &AgentRequest) -> Invoked {
     let Some(()) = probe::check_version(program, &env, Some(request)).await? else {
         return Ok(None);
     };
-    let Some(()) = probe::check_flags(program, &env, Some(request)).await? else {
+    let Some(()) = probe::check_flags(program, cli.output, &env, Some(request)).await? else {
         return Ok(None);
     };
     let rules = tokio::fs::read_to_string(&request.prompt_file).await;

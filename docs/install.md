@@ -132,6 +132,31 @@ PR lookups, reconciliation, and comment sync. A search timeout leaves
 tracking unchanged. A sync timeout schedules another attempt, and a
 reconciliation timeout leaves the publication outcome unknown.
 
+## Grok output
+
+The default `grok_output = "native"` passes `--json-schema` to Grok and
+validates `structured_output` locally. Cursor-managed inference can
+advertise the flag in `grok --help` and reject it when a review starts.
+If this happens, put the following line at the top of
+`~/.config/diffmate/config.toml`, before `[appearance]` or any other table.
+
+```toml
+grok_output = "cursor"
+```
+
+Restart `watch` after saving the configuration. The runner serving the job
+uses its own configuration. Run `diffmate doctor` to verify the selected
+mode and CLI flags. It checks the last completed run for a recorded
+schema rejection without prompting the model.
+
+Cursor mode omits the native schema argument. It accepts exactly one
+JSON document from the final successful result string. Both modes use
+the same local schema and check that the status agrees with the findings.
+Prose, fenced code blocks and multiple documents fail the review.
+Switching modes does not change accounts, grant extra tools or retry
+a failed review. To return to native output, remove the setting and
+restart `watch`.
+
 ## Appearance and navigation
 
 Add this optional section at the end of `~/.config/diffmate/config.toml`.

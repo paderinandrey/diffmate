@@ -40,7 +40,8 @@ proptest! {
 }
 
 fn help(stdout: &str, exit: Option<i32>) -> Result<(), String> {
-    interpret_help(stdout.as_bytes(), exit).map_err(|detail| detail.message)
+    interpret_help(stdout.as_bytes(), exit, crate::config::GrokOutput::Native)
+        .map_err(|detail| detail.message)
 }
 
 #[test]
@@ -60,5 +61,13 @@ fn help_that_does_not_exit_zero_is_inconclusive() {
     for exit in [Some(1), None] {
         let message = help("nope", exit).unwrap_err();
         assert!(message.starts_with("flag probe inconclusive"), "{message}");
+    }
+}
+#[test]
+fn cursor_requires_every_other_production_flag() {
+    for flag in HELP_FLAGS {
+        let help = HELP_FLAGS.join("\n").replace(flag, "");
+        let probe = interpret_help(help.as_bytes(), Some(0), crate::config::GrokOutput::Cursor);
+        assert_eq!(probe.is_ok(), *flag == "--json-schema", "{flag}");
     }
 }

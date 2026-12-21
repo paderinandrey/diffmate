@@ -1,5 +1,7 @@
 #[path = "agent_contract/classification.rs"]
 mod classification;
+#[path = "agent_contract/cursor.rs"]
+mod cursor;
 mod support;
 #[allow(dead_code)]
 mod tracer;

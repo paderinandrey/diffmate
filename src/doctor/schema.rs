@@ -2,24 +2,30 @@ use super::Check;
 use crate::app::AppConfig;
 use crate::error::Error;
 use crate::store::SCHEMA_VERSION;
-use rusqlite::{Connection, OpenFlags};
+use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use std::io;
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
-pub(super) async fn check(config: &AppConfig) -> Check {
+pub(super) async fn check(config: &AppConfig) -> (Check, bool) {
     let db = config.paths.db();
     match stat_exists(&db).await {
-        Ok(false) => Check::pass("schema: ok \u{2014} no database yet"),
+        Ok(false) => (Check::pass("schema: ok \u{2014} no database yet"), false),
         Ok(true) => open(&db).await,
-        Err(error) => Check::fail(format!("schema: {}: {error}", db.display())),
+        Err(error) => (
+            Check::fail(format!("schema: {}: {error}", db.display())),
+            false,
+        ),
     }
 }
 
-async fn open(db: &Path) -> Check {
+async fn open(db: &Path) -> (Check, bool) {
     match read_version(db).await {
-        Ok(version) => classified(version),
-        Err(error) => Check::fail(format!("schema: {}: {error}", db.display())),
+        Ok((version, rejected)) => (classified(version), rejected),
+        Err(error) => (
+            Check::fail(format!("schema: {}: {error}", db.display())),
+            false,
+        ),
     }
 }
 
@@ -33,18 +39,33 @@ fn classified(version: i64) -> Check {
     }
 }
 
-async fn read_version(db: &Path) -> Result<i64, Error> {
+async fn read_version(db: &Path) -> Result<(i64, bool), Error> {
     let db = db.to_path_buf();
     tokio::task::spawn_blocking(move || query_version(&db)).await?
 }
 
 // immutable=1 ignores a committed WAL and is the only read-only open that does not create -shm.
-fn query_version(db: &Path) -> Result<i64, Error> {
+fn query_version(db: &Path) -> Result<(i64, bool), Error> {
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY
         | OpenFlags::SQLITE_OPEN_URI
         | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let conn = Connection::open_with_flags(sqlite_uri(db, !wal_present(db)?), flags)?;
-    Ok(conn.pragma_query_value(None, "user_version", |row| row.get(0))?)
+    let version = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    let rejected = version == SCHEMA_VERSION && last_rejection(&conn)?;
+    Ok((version, rejected))
+}
+
+fn last_rejection(conn: &Connection) -> Result<bool, Error> {
+    if !conn.table_exists(None, "runs")? {
+        return Ok(false);
+    }
+    let sql = "SELECT failure_detail FROM runs WHERE state IN ('succeeded','failed')
+        ORDER BY id DESC LIMIT 1";
+    let raw: Option<String> = conn.query_row(sql, [], |r| r.get(0)).optional()?.flatten();
+    Ok(raw
+        .as_deref()
+        .and_then(|text| serde_json::from_str(text).ok())
+        .is_some_and(|detail| crate::agent::envelope::cursor_rejection(&detail)))
 }
 
 fn wal_present(db: &Path) -> Result<bool, Error> {

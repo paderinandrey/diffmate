@@ -1,8 +1,9 @@
 mod contract;
 
-use super::envelope::classify;
+use super::envelope::classify_for;
 use super::schema::Schemas;
 use super::{Agent, AgentOutcome, AgentRequest, FailureKind, gitwrap, spawn};
+use crate::config::GrokOutput;
 use crate::error::Error;
 use crate::procenv::{InheritedEnv, Pairs};
 use crate::store::records::Metrics;
@@ -20,12 +21,15 @@ mod contract_tests;
 #[cfg(test)]
 mod env_tests;
 #[cfg(test)]
+mod live_cursor;
+#[cfg(test)]
 mod tests;
 
 pub(crate) struct ClaudeCli {
     env: Pairs,
     pub(super) real_git: PathBuf,
     pub(super) schemas: Schemas,
+    pub(super) output: GrokOutput,
     #[cfg(test)]
     overrides: TestOverrides,
 }
@@ -44,9 +48,15 @@ impl ClaudeCli {
             env: vars,
             real_git,
             schemas: Schemas::load()?,
+            output: GrokOutput::default(),
             #[cfg(test)]
             overrides: TestOverrides::default(),
         })
+    }
+
+    pub fn with_output(mut self, output: GrokOutput) -> Self {
+        self.output = output;
+        self
     }
 
     pub fn env_vars(&self) -> &[(OsString, OsString)] {
@@ -56,7 +66,7 @@ impl ClaudeCli {
     pub fn args_for(&self, request: &AgentRequest, rules: &str) -> Vec<OsString> {
         contract::adjust(
             self,
-            contract::production_args(request, &self.schemas.cli_arg, rules),
+            contract::production_args(request, &self.schemas.cli_arg, rules, self.output),
         )
     }
 
@@ -90,7 +100,7 @@ impl ClaudeCli {
 impl Agent for ClaudeCli {
     async fn run(&self, request: &AgentRequest) -> AgentOutcome {
         match Box::pin(spawn::invoke(self, request)).await {
-            Ok(Some(captured)) => classify(&captured, &self.schemas),
+            Ok(Some(captured)) => classify_for(&captured, &self.schemas, self.output),
             Ok(None) => AgentOutcome::Cancelled {
                 metrics: Metrics::default(),
             },

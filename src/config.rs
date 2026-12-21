@@ -9,6 +9,14 @@ pub(crate) use error::ConfigError;
 use std::path::Path;
 use std::time::Duration;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum GrokOutput {
+    #[default]
+    Native,
+    Cursor,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Settings {
     run_timeout_minutes: u64,
@@ -16,6 +24,7 @@ pub(crate) struct Settings {
     poll_interval_seconds: u64,
     max_retries: u32,
     pub appearance: Appearance,
+    pub grok_output: GrokOutput,
 }
 
 impl Default for Settings {
@@ -26,6 +35,7 @@ impl Default for Settings {
             poll_interval_seconds: 60,
             max_retries: 2,
             appearance: Appearance::default(),
+            grok_output: GrokOutput::default(),
         }
     }
 }

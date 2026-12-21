@@ -12,12 +12,15 @@ pub(super) struct Raw {
     max_retries: Option<Spanned<i64>>,
     #[serde(default)]
     appearance: super::Appearance,
+    #[serde(default)]
+    grok_output: super::GrokOutput,
 }
 
 impl Raw {
     pub fn settings(self, text: &str, path: &Path) -> Result<Settings, ConfigError> {
         let mut settings = Settings {
             appearance: self.appearance,
+            grok_output: self.grok_output,
             ..Settings::default()
         };
         for (key, value, dest, maximum) in [

@@ -8,7 +8,6 @@ macro_rules! crash_point {
 pub(crate) use crash_point;
 
 pub(crate) trait Probe: Send + Sync {
-    #[cfg(feature = "crash-points")]
     fn matches(&self, point: &str) -> bool {
         let _ = (self, point);
         false
@@ -39,14 +38,10 @@ pub(crate) async fn env_point(point: &'static str) {
 
 fn armed(point: &str, probe: &dyn Probe) -> bool {
     #[cfg(feature = "crash-points")]
-    {
-        env_hit(point) || probe.matches(point)
+    if env_hit(point) {
+        return true;
     }
-    #[cfg(not(feature = "crash-points"))]
-    {
-        let _ = (point, probe);
-        false
-    }
+    probe.matches(point)
 }
 
 #[cfg(feature = "crash-points")]
@@ -62,13 +57,13 @@ fn report(point: &str) {
     let _ = stderr.flush();
 }
 
-#[cfg(all(feature = "crash-points", test))]
+#[cfg(test)]
 pub(crate) struct Hold {
     code: std::sync::atomic::AtomicU8,
     parked: std::sync::atomic::AtomicU8,
 }
 
-#[cfg(all(feature = "crash-points", test))]
+#[cfg(test)]
 impl Hold {
     pub(crate) fn point(name: &str) -> Self {
         Self {
@@ -83,7 +78,7 @@ impl Hold {
     }
 }
 
-#[cfg(all(feature = "crash-points", test))]
+#[cfg(test)]
 impl Probe for Hold {
     fn matches(&self, point: &str) -> bool {
         let code = self.code.load(std::sync::atomic::Ordering::SeqCst);
@@ -98,14 +93,14 @@ impl Probe for Hold {
     }
 }
 
-#[cfg(all(feature = "crash-points", test))]
+#[cfg(test)]
 impl Drop for Hold {
     fn drop(&mut self) {
         self.code.store(0, std::sync::atomic::Ordering::SeqCst);
     }
 }
 
-#[cfg(all(feature = "crash-points", test))]
+#[cfg(test)]
 fn code_of(point: &str) -> u8 {
     match point {
         "publish-before-sending" => 1,

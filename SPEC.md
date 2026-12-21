@@ -253,10 +253,14 @@ The review agent is the `grok` CLI, version 1.0.77 or newer. diffmate does not s
 - CLI support: before every run diffmate runs `grok --version` and `grok --help`. The version is the first `major.minor.patch` word. `--help` must exit 0 and mention every flag diffmate passes (`--single` stands for `-p`). A missing flag, an unreadable version, or a version older than 1.0.77 fails with `cli_error` and does not start the agent. Neither check sends a prompt.
 - Environment: an explicit allowlist. Inherited names are `PATH`, `HOME`, `USER`, `LOGNAME`, `TMPDIR`, `LANG`, `LC_ALL`, `LC_CTYPE`, `XAI_API_KEY`, `GROK_CODE_XAI_API_KEY`, `GROK_HOME`, `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`, and `SSL_CERT_FILE`. Nothing else is inherited. No GitHub credentials. `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1` are set. `PATH` starts with a directory holding a `git` wrapper that sets both variables and then runs the real `git`, because a PR `.gitattributes` filter could otherwise use the global git config.
 - Instructions: the text of `prompts/review.md` is passed with `--rules`.
-- Output: `--output-format streaming-messages-json` and `--json-schema`. The schema file declares `$schema` draft 2020-12, and diffmate's validator uses that draft explicitly. diffmate removes the `$schema` key before passing the schema to `--json-schema`. stdout is NDJSON. diffmate classifies the last object whose `type` is `result`. That object carries `subtype`, `is_error`, `structured_output`, `total_cost_usd`, and `duration_ms`. One JSON object is accepted as well. A failure before a result is one object `{"type":"error","message":"..."}` and a non-zero exit. On this output format `total_cost_usd` is `0` when the cost is unknown, so a stored `0` does not mean the run was free. `duration_ms` is the prompt-execution wall clock. The run succeeds only when all of these hold, in order:
+- Both modes use `--output-format streaming-messages-json`. stdout is NDJSON or a single JSON object. diffmate classifies the last `type: result` envelope and preserves its metrics. A failure before a result may be one object `{"type":"error","message":"..."}` and a non-zero exit. The CLI reports zero for an unknown cost. `duration_ms` is the prompt-execution wall clock.
+- The owner selects the output contract before a run. A failed run never causes a second invocation in another mode.
+  - `native` is the default. Pass `--json-schema` with the schema's `$schema` declaration removed. Read `structured_output` as an object or a JSON string parsed once.
+  - `cursor` supports Cursor-managed inference. Omit `--json-schema` and request exactly one JSON object. Read only the string field `result` in the final result envelope. Reject prose, Markdown fences, multiple documents and malformed JSON. Ignore tool and assistant messages as sources of review data.
+- The run succeeds only when all of these hold in order.
   1. the process exits with code 0;
   2. the CLI result envelope parses, `is_error` is false, and `subtype` is `success`;
-  3. `structured_output` matches the schema;
+  3. the payload for the chosen mode matches the full local review schema, using draft 2020-12;
   4. `status` agrees with whether `findings` is empty.
 - Any failed check makes the run `failed`.
 - Normalization after a successful run, each recorded as a warning on the run:
@@ -304,11 +308,11 @@ The steps below are the `publish` job. The publication, with its ID, was created
 - `diffmate status`: list targets with tracking, latest run, draft freshness with the time of the last head check, and publication state.
 - `diffmate watch`: poll and act as the runner in the background.
 - `diffmate tui`: queue view, draft view, decisions, edit in `$EDITOR`, publish, reconcile, abandon an `unknown` publication, discard a target.
-- `diffmate doctor`: check `gh` auth, Grok CLI version and flag support, storage paths, the runner lock, and the SQLite schema version.
+- `diffmate doctor`: check `gh` auth, Grok CLI version and flag support for the configured output mode, storage paths, the runner lock, and the SQLite schema version. Report a recorded Cursor rejection of native schema output without sending a model prompt.
 
 ## Configuration
 
-`~/.config/diffmate/config.toml`: poll interval (default 60 seconds), debounce, run timeout, `max_retries`.
+`~/.config/diffmate/config.toml`: poll interval (default 60 seconds), debounce, run timeout, `max_retries` and `grok_output` (`native` by default, or `cursor`).
 
 ## Delivery slices
 

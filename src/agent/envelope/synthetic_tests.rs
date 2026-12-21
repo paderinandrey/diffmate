@@ -89,3 +89,16 @@ fn failure_detail_keeps_the_envelope_fields() {
     assert_eq!(detail.api_error_status, Some(json!(429)));
     assert!(detail.message.contains("Reached maximum number of turns"));
 }
+
+#[test]
+fn cursor_schema_rejection_names_the_blocked_feature_without_relaying_cli_instructions() {
+    let mut value = envelope("error_during_execution", true, None);
+    value["errors"] = json!([
+        "outputSchema (--json-schema) does not apply to Cursor-managed inference, which cannot hold a reply to a JSON Schema; untrusted diagnostic"
+    ]);
+    let (kind, detail, _) = failure(run(&value, 1));
+    assert_eq!(kind, "agent_error");
+    assert!(detail.message.contains("Cursor") && detail.message.contains("--json-schema"));
+    assert!(!detail.message.contains("untrusted diagnostic"));
+    assert_eq!(detail.errors.as_ref(), Some(&value["errors"]));
+}

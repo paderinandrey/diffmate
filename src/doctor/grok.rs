@@ -3,15 +3,17 @@ use super::which::which;
 use crate::agent::claude::AUTH_ENV;
 use crate::agent::probe::{check_flags, check_version};
 use crate::app::AppConfig;
+use crate::config::GrokOutput;
 use std::ffi::OsStr;
 
 pub(super) struct Live<'a> {
     config: &'a AppConfig,
+    mode: GrokOutput,
 }
 
 impl<'a> Live<'a> {
-    pub(super) const fn new(config: &'a AppConfig) -> Self {
-        Self { config }
+    pub(super) const fn new(config: &'a AppConfig, mode: GrokOutput) -> Self {
+        Self { config, mode }
     }
 }
 
@@ -21,7 +23,7 @@ impl AgentProbe for Live<'_> {
     }
 
     fn help(&self) -> ProbeFuture<'_> {
-        Box::pin(async move { help(self.config).await })
+        Box::pin(async move { help(self.config, self.mode).await })
     }
 }
 
@@ -39,9 +41,9 @@ async fn version(config: &AppConfig) -> Probe {
     }
 }
 
-async fn help(config: &AppConfig) -> Probe {
+async fn help(config: &AppConfig, mode: GrokOutput) -> Probe {
     let env = config.env.pick(&AUTH_ENV);
-    match check_flags(OsStr::new("grok"), &env, None).await {
+    match check_flags(OsStr::new("grok"), mode, &env, None).await {
         Ok(Some(())) => Probe::Ready,
         Ok(None) => Probe::Unfinished,
         Err(detail) => Probe::Failed(detail.message),

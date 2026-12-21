@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.2
 milestone_name: Files and discussions
 status: Awaiting review
-stopped_at: Phase 10 verified locally
-last_updated: "2026-12-21T01:34:17Z"
+stopped_at: Phase 11 verified and installed
+last_updated: "2026-12-21T19:17:30Z"
 last_activity: 2026-12-21
-last_activity_desc: Verified reply, resolve and reopen with a local GitHub CLI fixture
-state_head: 878bc6b4cbeffc8e5551e6d9a6cfd627c8ef9616
+last_activity_desc: Verified the Cursor output contract and enabled it for new watch jobs
+state_head: 7b00b29c4ef417a2d12a37dc380664d7b27451d4
 progress:
-  total_phases: 4
-  completed_phases: 4
-  total_plans: 4
-  completed_plans: 4
+  total_phases: 5
+  completed_phases: 5
+  total_plans: 5
+  completed_plans: 5
   percent: 100
-current_phase: 10
+current_phase: 11
 ---
 
 # Project State
@@ -29,15 +29,15 @@ See: .planning/PROJECT.md (updated 2026-12-21)
 
 ## Current Position
 
-Phase: 10, Thread actions
-Plan: [10-01](phases/10-thread-actions/10-01-PLAN.md)
-Status: [Thread actions verified locally](phases/10-thread-actions/10-01-SUMMARY.md). Release pending.
+Phase: 11, Grok output compatibility
+Plan: [11-01](phases/11-grok-compatibility/11-01-PLAN.md)
+Status: [Cursor mode verified](phases/11-grok-compatibility/11-01-SUMMARY.md). Reviewer selection is planned next.
 Last activity: 2026-12-21
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 48
+- Total plans completed: 49
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -55,6 +55,7 @@ Last activity: 2026-12-21
 | 08 | 1 | - | - |
 | 09 | 1 | - | - |
 | 10 | 1 | - | - |
+| 11 | 1 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -190,10 +191,10 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-21T01:34:17Z
-Stopped at: Phase 10 verified locally
-Resume file: .planning/phases/10-thread-actions/10-01-SUMMARY.md
+Last session: 2026-12-21T19:17:30Z
+Stopped at: Phase 11 verified and installed
+Resume file: .planning/phases/12-reviewer-routing/12-01-PLAN.md
 
 ## Operator Next Steps
 
-- Review the v1.2 changes and schedule live acceptance on a designated fixture PR.
+- Decide attribution signals and repository permissions for the planned Codex adapter and automatic routing.

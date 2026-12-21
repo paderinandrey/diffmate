@@ -98,3 +98,16 @@ proptest! {
         }
     }
 }
+#[test]
+fn grok_output_is_explicit_and_invalid_modes_are_rejected() {
+    use super::GrokOutput;
+    assert_eq!(Settings::default().grok_output, GrokOutput::Native);
+    for (name, mode) in [
+        ("native", GrokOutput::Native),
+        ("cursor", GrokOutput::Cursor),
+    ] {
+        let text = format!("grok_output = \"{name}\"\n[appearance]\nicons = \"ascii\"");
+        assert_eq!(parse(&text, Path::new(PATH)).unwrap().grok_output, mode);
+    }
+    assert!(parse("grok_output = \"auto\"", Path::new(PATH)).is_err());
+}

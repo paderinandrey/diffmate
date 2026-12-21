@@ -47,6 +47,7 @@ pub(crate) async fn check_version(
 
 pub(crate) async fn check_flags(
     program: &OsStr,
+    output: crate::config::GrokOutput,
     env: &Env,
     request: Option<&AgentRequest>,
 ) -> Result<Option<()>, Refusal> {
@@ -54,5 +55,5 @@ pub(crate) async fn check_flags(
     let Some(done) = capture(program, &args, env, request).await? else {
         return Ok(None);
     };
-    interpret_help(&done.stdout, done.status.code()).map(Some)
+    interpret_help(&done.stdout, done.status.code(), output).map(Some)
 }
