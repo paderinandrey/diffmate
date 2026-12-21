@@ -1,3 +1,4 @@
+mod attribution;
 mod build;
 mod cli;
 mod config;
@@ -24,10 +25,19 @@ use refname::{nested_refs, validate_branch_name};
 use std::future::Future;
 use std::path::Path;
 
+pub(crate) use attribution::Author;
 pub(crate) use build::GitCli;
 pub(crate) use tree::TreeEntry;
 
 pub(crate) trait Git {
+    fn attribution(
+        &self,
+        _repo: &Path,
+        _base: &str,
+        _head: &str,
+    ) -> impl Future<Output = Option<Author>> + Send {
+        std::future::ready(None)
+    }
     fn ensure_clone(
         &self,
         repo: &Path,

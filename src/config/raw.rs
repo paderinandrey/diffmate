@@ -14,6 +14,7 @@ pub(super) struct Raw {
     appearance: super::Appearance,
     #[serde(default)]
     grok_output: super::GrokOutput,
+    review: Option<Spanned<super::review::Policy>>,
 }
 
 impl Raw {
@@ -23,6 +24,12 @@ impl Raw {
             grok_output: self.grok_output,
             ..Settings::default()
         };
+        if let Some(policy) = self.review {
+            policy.get_ref().validate().map_err(|why| {
+                ConfigError::value(path, text, "review", policy.span().start, why)
+            })?;
+            settings.review = policy.into_inner();
+        }
         for (key, value, dest, maximum) in [
             (
                 "run_timeout_minutes",

@@ -13,7 +13,6 @@ pub(crate) enum Follow {
     Stop,
 }
 
-#[expect(dead_code)]
 pub(crate) enum ReviewResult {
     Deferred,
     JobCancelled {

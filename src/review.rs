@@ -1,6 +1,7 @@
-use crate::agent::claude::ClaudeCli;
+use crate::agent::ReviewCli;
 use crate::app::AppConfig;
 use crate::cancel::StopReason;
+use crate::config::review::Mode;
 use crate::crash::crash_point;
 use crate::error::Error;
 use crate::gh::GhCli;
@@ -19,7 +20,12 @@ mod print;
 pub(crate) mod signals;
 mod wait;
 
-pub(crate) async fn run(config: &AppConfig, url: &str, force: bool) -> ExitCode {
+pub(crate) async fn run(
+    config: &AppConfig,
+    url: &str,
+    force: bool,
+    reviewer: Option<Mode>,
+) -> ExitCode {
     let Ok(pr) = pr_url::parse(url) else {
         eprintln!(
             "error: not a github.com pull request URL: {}",
@@ -27,7 +33,7 @@ pub(crate) async fn run(config: &AppConfig, url: &str, force: bool) -> ExitCode 
         );
         return ExitCode::from(2);
     };
-    match execute(config, &pr, force).await {
+    match Box::pin(execute(config, &pr, force, reviewer)).await {
         Ok(code) => code,
         Err(error) => {
             eprintln!("error: {}", render::sanitize(&error.to_string()));
@@ -36,11 +42,16 @@ pub(crate) async fn run(config: &AppConfig, url: &str, force: bool) -> ExitCode 
     }
 }
 
-async fn execute(config: &AppConfig, pr: &PrRef, force: bool) -> Result<ExitCode, Error> {
+async fn execute(
+    config: &AppConfig,
+    pr: &PrRef,
+    force: bool,
+    reviewer: Option<Mode>,
+) -> Result<ExitCode, Error> {
     let deps = Deps {
         git: GitCli::new(&config.env),
         gh: GhCli::new(&config.env),
-        agent: ClaudeCli::new(&config.env)?.with_output(config.settings.grok_output),
+        agent: ReviewCli::new(config)?,
         settings: config.settings.clone(),
     };
     let store = Store::open(&config.paths).await?;
@@ -48,7 +59,9 @@ async fn execute(config: &AppConfig, pr: &PrRef, force: bool) -> Result<ExitCode
         origin: crate::store::records::JobOrigin::Manual,
         force,
     };
-    let enqueued = store.enqueue_review(pr, &config.process, request).await?;
+    let enqueued = store
+        .enqueue_as(pr, &config.process, request, reviewer)
+        .await?;
     crash_point!("enqueued");
     let mut job = enqueued.job;
     if enqueued.attached {
@@ -61,7 +74,7 @@ async fn execute(config: &AppConfig, pr: &PrRef, force: bool) -> Result<ExitCode
             config,
             &store,
             &deps.git,
-            (pr, force),
+            (pr, force, reviewer),
             &mut job,
             &mut signals,
         )
@@ -92,7 +105,7 @@ async fn execute(config: &AppConfig, pr: &PrRef, force: bool) -> Result<ExitCode
         for warning in crate::recovery::clean_closed_refs(paths, &store, &deps.git).await? {
             eprintln!("warning: {}", render::sanitize(&warning));
         }
-        let code = print::result(pr, &result)?;
+        let code = print::result(&store, pr, &result).await?;
         notify_result(
             &store,
             job.job_id,

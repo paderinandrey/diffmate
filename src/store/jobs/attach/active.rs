@@ -6,13 +6,15 @@ pub(super) fn find(
     target: TargetId,
     force: bool,
     now: i64,
+    reviewer: Option<&str>,
 ) -> rusqlite::Result<Option<JobId>> {
     let job = tx
         .query_row(
             "SELECT id FROM jobs WHERE target_id = ?1 AND kind = 'review' AND held = 0
+         AND reviewer_override IS ?3
          AND (state = 'queued' OR (state = 'running' AND (?2 = 0 OR force = 1)))
          ORDER BY (state = 'queued') DESC, id LIMIT 1",
-            params![target, force],
+            params![target, force, reviewer],
             |row| row.get(0),
         )
         .optional()?;

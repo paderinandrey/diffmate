@@ -54,7 +54,13 @@ pub(in crate::agent) async fn capture(
         .map_or(OsStr::new(""), std::path::Path::as_os_str);
     let review = request.filter(|_| review);
     let mut command = Command::new(executable()?);
-    let cwd = review.map_or(OsStr::new(""), |r| r.worktree.as_os_str());
+    let cwd = review.map_or(OsStr::new(""), |r| {
+        if program == "codex" {
+            r.prompt_file.parent().unwrap_or(&r.prompt_file).as_os_str()
+        } else {
+            r.worktree.as_os_str()
+        }
+    });
     command
         .arg(ENTRY)
         .arg(guard)

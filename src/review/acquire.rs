@@ -13,7 +13,7 @@ pub(super) async fn for_job<G: Git>(
     config: &AppConfig,
     store: &Store,
     git: &G,
-    (pr, force): (&PrRef, bool),
+    (pr, force, reviewer): (&PrRef, bool, Option<crate::config::review::Mode>),
     job: &mut EnqueuedJob,
     signals: &mut Signals,
 ) -> Result<Waited, Error> {
@@ -52,7 +52,7 @@ pub(super) async fn for_job<G: Git>(
                 force,
             };
             *job = store
-                .enqueue_review(pr, &config.process, request)
+                .enqueue_as(pr, &config.process, request, reviewer)
                 .await?
                 .job;
         }

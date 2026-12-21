@@ -57,7 +57,7 @@ queued → running → succeeded (findings | no_findings)
 
 - `findings` and `no_findings` are results of a successful analysis. `failed` is never shown as `no_findings`.
 - Failure kinds:
-  - `cli_error`: diffmate or the Grok CLI setup fails before or around the agent: preparing the run (`gh`, `git`, the filesystem), the CLI binary, its version, a missing flag, or authentication.
+  - `cli_error`: diffmate or the selected CLI setup fails before or around the agent: preparing the run (`gh`, `git`, the filesystem), the CLI binary, its version, a missing flag, or authentication.
   - `agent_error`: the CLI returns a result envelope that parses and reports an error (`is_error`, or a `subtype` other than `success`), or exits non-zero with such an envelope.
   - `invalid_output`: stdout does not parse as an envelope, `structured_output` is missing or does not match the schema, `status` disagrees with `findings`, or the CLI ran out of structured-output retries.
   - The envelope's `subtype`, `errors`, `api_error_status`, and `terminal_reason` are stored with the failure.
@@ -112,7 +112,7 @@ queued → cancelled                      (publish only: I cancel before it star
 - A `review` job creates a run. Its result is the run's state.
 - After `interrupted: shutdown`, an automatic `review` job returns to `queued` without using the retry budget, and a manual one ends `failed`.
 - After `interrupted: user_cancel`, the job ends `failed` and is not retried, automatic or not; I cancelled it on purpose.
-- Merging happens atomically when a `review` job is enqueued: a request attaches to a matching active job of the same target (see "One model for every process"). Deduplication against finished work happens when the job starts: the runner fetches the current head again, and if a successful run already exists for it and the job has no `--force`, the job succeeds by reusing that run. Two `review` commands for the same URL therefore produce one run.
+- Merging happens atomically when a `review` job is enqueued: a request attaches to a matching active job of the same target (see "One model for every process"). Deduplication against finished work happens when the job starts: the runner fetches the current head again, and if a successful run already exists for it with the selected reviewer and model and the job has no `--force`, the job succeeds by reusing that run. Two `review` commands for the same URL therefore produce one run.
 - Recovery of `running` jobs:
   - `publish` with its publication in `pending`: back to `queued`; all checks run again before sending;
   - `publish` with its publication in `sending`: `failed` with reason "outcome unknown", and the publication becomes `unknown`;
@@ -154,7 +154,7 @@ Job × publication for a `publish` job, including crashes. "Recovery" means the 
 3. Restarting after a crash at any point does not create duplicate runs, drafts, or worktrees, and does not create a second GitHub review for the same draft. diffmate does not promise an atomic transaction across SQLite and GitHub; it relies on the publication ID, the markers, reconciliation, and my confirmation.
 4. An agent or CLI failure is never reported as "no findings", and a failed automatic review is never silent.
 5. Publication requires my action and a decision on every finding. The agent never calls GitHub APIs.
-6. The agent cannot run commands, write files, use my MCP servers, or load instructions, hooks, or plugins from the PR, within the limits of the Grok CLI flags (see "Agent contract"). Those flags do not stop the model API from using the network, and on macOS they do not stop a child process from using the network. Text from the PR is untrusted input and cannot change the review rules.
+6. The agent cannot run commands, write files, use my MCP servers, or load instructions, hooks, or plugins from the PR, within the limits of the configured CLI (see "Agent contract"). Those flags do not stop the model API from using the network, and on macOS they do not stop a child process from using the network. Text from the PR is untrusted input and cannot change the review rules.
 7. If I already have a pending review on a PR in GitHub, diffmate does not publish, and does not extend, change, or delete that review.
 8. Only one process at a time changes runs, worktrees, clones, or publications (see "Concurrency").
 9. A crash never makes diffmate restart the same review endlessly: interrupted reviews are retried only within the retry budget.
@@ -190,7 +190,7 @@ Recovery runs every time a process becomes the runner, before it executes any jo
 - So a queued job never waits without an executor while `watch` runs or while a process waiting for it is alive. An orphaned `review` job waits for `watch`, or for a later `review` of the same target that attaches to it. An orphaned `publish`, `reconcile`, or `sync` job runs on `watch` or the next `tui`.
 - `watch` is the runner for as long as it runs. If the lock is held when it starts, it logs that and retries the lock with pauses instead of exiting, so launchd does not restart it in a loop. It exits cleanly on a termination signal while waiting.
 - `review <url>` enqueues its job and either runs its own or attached job or waits, retrying the lock with pauses. In one SQLite transaction it looks for an active `review` job of the same target, whoever created it (for example, a re-run requested in `tui`):
-  - a request without `--force` attaches to any active job;
+  - only jobs with the same reviewer override (including its absence) can be combined. A request without `--force` attaches to any such active job;
   - a request with `--force` attaches to a queued job and marks it `--force` explicitly, but creates a new job when the active job is already running without `--force`;
   - otherwise it creates a new job.
 
@@ -240,7 +240,22 @@ Every file states when its data is unavailable or truncated. Missing CI data is 
 
 ## Agent contract
 
-The review agent is the `grok` CLI, version 1.0.77 or newer. diffmate does not spawn `claude`.
+### Reviewer selection
+
+- The runner selects one reviewer for the fetched revision. Settings under `[review]` are `mode` (grok, codex or auto), `default` (grok or codex), `codex_model` and `codex_repositories` (exact owner/repo entries). Both defaults are Grok. No Codex access is granted by default.
+- `review --reviewer grok|codex|auto` overrides the mode. Persist the override on the job, including when watch serves the request. The runner must enforce its own local permissions. Explicit Codex requires both a configured model and repository permission. A refusal fails before either agent runs.
+- In auto mode only, read Co-Authored-By trailers from the commits between the fetched merge base and head. Consistent Claude attribution prefers Codex. Consistent Codex attribution prefers Grok. Mixed, missing, ambiguous or unreadable attribution and ranges of more than 1,000 commits use the configured default. When Codex is unavailable by policy, auto stays with Grok. A trailer is an untrusted hint and can never grant access or set a model.
+- Store reviewer, model (CLI default for Grok) and reason on the run with its revision. Keep the chosen provider and model on a retry of the same job and revision, checking permissions again. No failure automatically sends context to another reviewer. Existing publication and confirmation rules apply to both reviewers.
+
+### Codex
+
+- Use local `codex exec` with an explicit model, a read-only sandbox and ephemeral sessions. Supply the prepared context through stdin from a directory outside the checkout. Do not load user configuration, project instructions, hooks, plugins or MCP servers. Disable command execution, web search and subagents. Do not inherit GitHub or Grok credentials.
+- Codex CLI 0.179.0 or newer uses a dedicated home under the state directory. Only PATH, LANG, LC_ALL, LC_CTYPE, TMPDIR and SSL_CERT_FILE are inherited. Both HOME and CODEX_HOME point to that dedicated directory. Use `schemas/codex.schema.json` on the wire and `schemas/review.schema.json` locally.
+- Codex reviews only the prepared context. The prompt makes this limitation explicit. Reject prompts over 512 KiB before the model call. Use a compatible strict output schema and check one final JSON document against the complete local review schema and status invariant. Incomplete, malformed or failed results never produce a draft. Use the same supervision, timeout and cancellation as Grok.
+
+### Grok
+
+The default review agent is the `grok` CLI, version 1.0.77 or newer. diffmate does not spawn `claude`.
 
 - Invocation: `grok -p <prompt>` with the worktree as the working directory. The prompt names the context directory. The same prompt is also written to stdin so a test double can tell a run from a probe. diffmate does not pass `--trust` or `--add-dir`. `--add-dir` is refused for a folder that is not trusted, and `--trust` would trust the worktree, which loads its project instructions, hooks, skills, and MCP servers. The context directory is a sibling of the worktree. The `read-only` sandbox can read it because that profile can read the whole filesystem.
 - Isolation flags: `--tools read_file,grep,list_dir`, `--disallowed-tools run_terminal_cmd,write,search_replace,web_search,web_fetch,task,Agent,search_tool,use_tool,todo_write`, `--disable-web-search`, `--no-subagents`, `--sandbox read-only`, `--permission-mode dontAsk`. `--allow` is not used to widen tools.
@@ -304,11 +319,11 @@ The steps below are the `publish` job. The publication, with its ID, was created
 
 ## Commands
 
-- `diffmate review <pr-url> [--force]`: review one PR now. Without `--force` an existing successful run for the same head SHA is reused. Does not change tracking.
+- `diffmate review <pr-url> [--force] [--reviewer grok|codex|auto]`: review one PR now. Without `--force` an existing successful run for the same head SHA, reviewer and model is reused. Does not change tracking.
 - `diffmate status`: list targets with tracking, latest run, draft freshness with the time of the last head check, and publication state.
 - `diffmate watch`: poll and act as the runner in the background.
 - `diffmate tui`: queue view, draft view, decisions, edit in `$EDITOR`, publish, reconcile, abandon an `unknown` publication, discard a target.
-- `diffmate doctor`: check `gh` auth, Grok CLI version and flag support for the configured output mode, storage paths, the runner lock, and the SQLite schema version. Report a recorded Cursor rejection of native schema output without sending a model prompt.
+- `diffmate doctor`: check `gh` auth, the selected CLI versions and flags, storage paths, the runner lock, and the SQLite schema version. Report a recorded Cursor rejection of native schema output without sending a model prompt.
 
 ## Configuration
 

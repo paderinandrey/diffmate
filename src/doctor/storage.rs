@@ -1,12 +1,12 @@
 use super::Check;
 use crate::app::AppConfig;
-use crate::config::GrokOutput;
+use crate::config::Settings;
 use std::fs::Metadata;
 use std::io;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::Path;
 
-pub(super) async fn check(config: &AppConfig) -> (Check, GrokOutput) {
+pub(super) async fn check(config: &AppConfig) -> (Check, Settings) {
     let state = config.paths.state_dir().to_path_buf();
     let cache = config.paths.cache_dir().to_path_buf();
     let file = config.config_file.clone();
@@ -19,12 +19,12 @@ pub(super) async fn check(config: &AppConfig) -> (Check, GrokOutput) {
         ),
         Err(error) => (
             Check::fail(format!("storage: {error}")),
-            GrokOutput::default(),
+            Settings::default(),
         ),
     }
 }
 
-fn problems(state: &Path, cache: &Path, file: &Path) -> (Vec<String>, GrokOutput) {
+fn problems(state: &Path, cache: &Path, file: &Path) -> (Vec<String>, Settings) {
     let mut found = Vec::new();
     if let Some(problem) = directory(state) {
         found.push(problem);
@@ -33,10 +33,10 @@ fn problems(state: &Path, cache: &Path, file: &Path) -> (Vec<String>, GrokOutput
         found.push(problem);
     }
     let mode = match crate::config::load(file) {
-        Ok(settings) => settings.grok_output,
+        Ok(settings) => settings,
         Err(error) => {
             found.push(error.to_string());
-            GrokOutput::default()
+            Settings::default()
         }
     };
     (found, mode)

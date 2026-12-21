@@ -80,26 +80,38 @@ fn structured(
                 .get("result")
                 .and_then(Value::as_str)
                 .ok_or("Cursor result must be a JSON string")?;
-            let value: Value = serde_json::from_str(text).map_err(|error| {
-                format!(
-                    "Invalid Cursor JSON at line {}, column {} (expected one document)",
-                    error.line(),
-                    error.column()
-                )
-            })?;
-            schemas
-                .check_redacted(&value)
-                .map_err(|path| format!("Cursor result violates the review schema at {path}"))?;
-            let output: ReviewOutput = serde_json::from_str(text).map_err(|error| {
-                format!(
-                    "Cursor result contains duplicate or invalid fields at line {}, column {}",
-                    error.line(),
-                    error.column()
-                )
-            })?;
-            (output, value)
+            return document(text, schemas, "Cursor");
         }
     };
+    consistent(output, value)
+}
+
+pub(super) fn document(
+    text: &str,
+    schemas: &Schemas,
+    name: &str,
+) -> Result<(ReviewOutput, Value), String> {
+    let value: Value = serde_json::from_str(text).map_err(|error| {
+        format!(
+            "Invalid {name} JSON at line {}, column {} (expected one document)",
+            error.line(),
+            error.column()
+        )
+    })?;
+    schemas
+        .check_redacted(&value)
+        .map_err(|path| format!("{name} result violates the review schema at {path}"))?;
+    let output: ReviewOutput = serde_json::from_str(text).map_err(|error| {
+        format!(
+            "{name} result contains duplicate or invalid fields at line {}, column {}",
+            error.line(),
+            error.column()
+        )
+    })?;
+    consistent(output, value)
+}
+
+fn consistent(output: ReviewOutput, value: Value) -> Result<(ReviewOutput, Value), String> {
     if (output.status == ReviewStatus::Findings) == output.findings.is_empty() {
         return Err("status disagrees with findings".into());
     }

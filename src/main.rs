@@ -70,7 +70,11 @@ fn main() -> ExitCode {
         }
     };
     match cli.command {
-        cli::Command::Review { url, force } => runtime.block_on(review::run(&config, &url, force)),
+        cli::Command::Review {
+            url,
+            force,
+            reviewer,
+        } => runtime.block_on(review::run(&config, &url, force, reviewer)),
         cli::Command::Status => runtime.block_on(status::run(&config)),
         cli::Command::Watch => runtime.block_on(watch::run(&config)),
         cli::Command::Tui => runtime.block_on(tui::run(&config)),

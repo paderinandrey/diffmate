@@ -39,6 +39,9 @@ const LAST_RESULT: &str = "coalesce(
 pub(super) fn draft_run() -> String {
     format!(
         "coalesce(
+        (SELECT j.result_run_id FROM jobs j JOIN runs shown ON shown.id = j.result_run_id
+          WHERE j.target_id = t.id AND j.kind = 'review' AND j.state = 'succeeded' AND shown.head_sha = t.head_sha
+          ORDER BY j.id DESC LIMIT 1),
         (SELECT max(id) FROM runs WHERE target_id = t.id AND head_sha = t.head_sha
          AND state = 'succeeded'), {LAST_RESULT})"
     )
@@ -71,7 +74,8 @@ fn status_sql(view: View) -> String {
        (SELECT CASE WHEN p.state IN ('rejected', 'unknown') AND p.reason IS NOT NULL
                     THEN p.state || ': ' || p.reason ELSE p.state END
         FROM publications p WHERE p.target_id = t.id {scope}
-        ORDER BY p.created_at DESC, p.rowid DESC LIMIT 1) {extra}
+        ORDER BY p.created_at DESC, p.rowid DESC LIMIT 1) {extra},
+       r.reviewer, r.reviewer_model, r.reviewer_reason
     FROM targets t
     LEFT JOIN runs picked ON picked.id = {selected}
     LEFT JOIN drafts picked_draft ON picked_draft.run_id = picked.id
@@ -79,6 +83,36 @@ fn status_sql(view: View) -> String {
     LEFT JOIN runs r ON r.id = coalesce(j.result_run_id,
         (SELECT max(id) FROM runs WHERE job_id = j.id))"
     )
+}
+
+pub(super) fn reviewer(row: &rusqlite::Row<'_>) -> rusqlite::Result<Option<String>> {
+    let Some(provider) = row.get::<_, Option<String>>("reviewer")? else {
+        return Ok(None);
+    };
+    let reason: String = row.get("reviewer_reason")?;
+    if provider == "grok" && matches!(reason.as_str(), "legacy" | "configured" | "retry") {
+        return Ok(None);
+    }
+    let model: String = row.get("reviewer_model")?;
+    let name = if provider == "codex" {
+        format!("Codex ({model})")
+    } else {
+        "Grok".into()
+    };
+    Ok(Some(format!("{name} · {reason}")))
+}
+
+impl Store {
+    pub async fn reviewer_label(&self, run: super::RunId) -> Result<Option<String>, Error> {
+        self.call(move |conn| {
+            conn.query_row(
+                "SELECT reviewer, reviewer_model, reviewer_reason FROM runs WHERE id=?1",
+                [run],
+                reviewer,
+            )
+        })
+        .await
+    }
 }
 
 pub(super) fn read_status(row: &rusqlite::Row<'_>) -> rusqlite::Result<TargetStatus> {
@@ -106,7 +140,10 @@ pub(super) fn read_status(row: &rusqlite::Row<'_>) -> rusqlite::Result<TargetSta
         label: pr.label(),
         pr,
         tracking: row.get(3)?,
-        latest: latest(&latest_row),
+        latest: match reviewer(row)? {
+            Some(label) => format!("{} · {label}", latest(&latest_row)),
+            None => latest(&latest_row),
+        },
         draft_head: row.get(13)?,
         known_head: row.get::<_, Option<String>>(11)?.zip(row.get(12)?),
         retry: RetryView {

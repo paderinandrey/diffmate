@@ -68,7 +68,7 @@ pub(super) async fn review_fixture(fixture: &Value) -> StoredRun {
         head, expected,
         "fixture HEAD changed for {url}; review skipped"
     );
-    let code = crate::review::run(&config, url, true).await;
+    let code = crate::review::run(&config, url, true, None).await;
     let run = latest_run(&config.paths.db());
     println!("{url}: exit {code:?}\n{}", run.describe());
     guard.assert_untouched();

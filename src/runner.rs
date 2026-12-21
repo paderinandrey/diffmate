@@ -5,6 +5,7 @@ mod outcome;
 mod process;
 mod resolve;
 mod result;
+pub(crate) mod route;
 mod run;
 mod steps;
 #[cfg(test)]
@@ -64,9 +65,24 @@ pub(crate) async fn execute_review_job<G: Git, H: Gh, A: Agent>(
         Some(Ok(None)) => result::stored(store, job).await,
         Some(Ok(Some((meta, revision)))) => {
             crash_point!("revision");
+            let repo = paths.repo_dir(&pr.owner, &pr.repo);
+            let selecting = route::select(
+                &deps.settings.review,
+                pr,
+                &repo,
+                &deps.git,
+                &revision,
+                (store, job.job_id),
+                started.reviewer.as_deref(),
+            );
+            let choice = match cancel::raced(&mut stop, selecting).await {
+                None => return cancelled_before_run(store, job, &deps.settings).await,
+                Some(Err(error)) => return job_failed(store, job, error.to_string()).await,
+                Some(Ok(choice)) => choice,
+            };
             if !started.force {
                 match store
-                    .succeeded_run_for_head(job.target_id, &revision.head_sha)
+                    .succeeded_run_for_head(job.target_id, &revision.head_sha, &choice)
                     .await
                 {
                     Ok(Some(run)) => return result::reuse(store, job, run).await,
@@ -74,7 +90,7 @@ pub(crate) async fn execute_review_job<G: Git, H: Gh, A: Agent>(
                     Err(error) => return job_failed(store, job, error.to_string()).await,
                 }
             }
-            let revisions = (&meta, &revision);
+            let revisions = (&meta, &revision, &choice);
             run::review_run(paths, store, deps, (pr, job), revisions, cancel).await
         }
         Some(Err(error)) => job_failed(store, job, error.to_string()).await,

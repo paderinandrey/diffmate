@@ -6,7 +6,8 @@ use crate::agent::{FailureDetail, FailureKind};
 use crate::cancel::StopReason;
 use crate::error::Error;
 use crate::recovery::rules::JobNext;
-use rusqlite::{TransactionBehavior, params};
+use crate::runner::route::Choice;
+use rusqlite::{OptionalExtension, TransactionBehavior, params};
 
 impl Store {
     pub async fn set_stop_reason_for_run(
@@ -24,18 +25,56 @@ impl Store {
         .await
     }
 
+    pub async fn previous_reviewer(
+        &self,
+        job: JobId,
+        head: String,
+    ) -> Result<Option<(String, String)>, Error> {
+        self.call(move |conn| {
+            conn.query_row(
+                "SELECT reviewer, reviewer_model FROM runs
+                WHERE job_id = ?1 AND head_sha = ?2 ORDER BY id DESC LIMIT 1",
+                params![job, head],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()
+        })
+        .await
+    }
+
+    #[cfg(test)]
     pub async fn insert_running_run(
         &self,
         job: &EnqueuedJob,
         revision: &Revision,
     ) -> Result<RunId, Error> {
+        self.insert_review(
+            job,
+            revision,
+            &Choice {
+                codex_model: None,
+                reason: "configured",
+            },
+        )
+        .await
+    }
+
+    pub async fn insert_review(
+        &self,
+        job: &EnqueuedJob,
+        revision: &Revision,
+        choice: &Choice,
+    ) -> Result<RunId, Error> {
+        let (reviewer, model, reason) =
+            (choice.provider(), choice.model().to_owned(), choice.reason);
         let (target, job_id) = (job.target_id, job.job_id);
         let (head, merge_base) = (revision.head_sha.clone(), revision.merge_base_sha.clone());
         let (tip, base_ref) = (revision.base_tip_sha.clone(), revision.base_ref.clone());
         self.call(move |conn| {
             let sql = "INSERT INTO runs (target_id, job_id, state, head_sha, merge_base_sha,
-                       base_tip_sha, base_ref, created_at) VALUES (?1, ?2, 'running', ?3, ?4, ?5, ?6, ?7)";
-            conn.execute(sql, params![target, job_id, head, merge_base, tip, base_ref, now_ms()])?;
+                       base_tip_sha, base_ref, created_at, reviewer, reviewer_model, reviewer_reason)
+                       VALUES (?1, ?2, 'running', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)";
+            conn.execute(sql, params![target, job_id, head, merge_base, tip, base_ref, now_ms(), reviewer, model, reason])?;
             Ok(conn.last_insert_rowid())
         })
         .await

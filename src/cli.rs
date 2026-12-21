@@ -11,6 +11,8 @@ pub(crate) struct Cli {
 pub(crate) enum Command {
     Review {
         url: String,
+        #[arg(long, value_enum)]
+        reviewer: Option<crate::config::review::Mode>,
         #[arg(long)]
         force: bool,
     },

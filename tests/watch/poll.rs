@@ -16,6 +16,8 @@ mod manual;
 mod notify;
 #[path = "poll/ready.rs"]
 mod ready;
+#[path = "poll/reviewer.rs"]
+mod reviewer;
 #[path = "poll/sync.rs"]
 pub mod sync;
 #[path = "poll/view.rs"]

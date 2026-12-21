@@ -14,6 +14,17 @@ impl Store {
         process: &ProcessInfo,
         request: EnqueueRequest,
     ) -> Result<Enqueued, Error> {
+        self.enqueue_as(pr, process, request, None).await
+    }
+
+    pub async fn enqueue_as(
+        &self,
+        pr: &PrRef,
+        process: &ProcessInfo,
+        request: EnqueueRequest,
+        reviewer: Option<crate::config::review::Mode>,
+    ) -> Result<Enqueued, Error> {
+        let reviewer = reviewer.map(crate::config::review::Mode::name);
         let (owner, repo, number) = (pr.owner.clone(), pr.repo.clone(), pr.number);
         let (pid, started) = (process.pid, process.started_at_ms);
         self.call(move |conn| {
@@ -31,7 +42,7 @@ impl Store {
                 params![owner, repo, number],
                 |row| row.get(0),
             )?;
-            if let Some(job_id) = active::find(&tx, target_id, request.force, now)? {
+            if let Some(job_id) = active::find(&tx, target_id, request.force, now, reviewer)? {
                 tx.commit()?;
                 return Ok(Enqueued {
                     job: EnqueuedJob { target_id, job_id },
@@ -40,15 +51,16 @@ impl Store {
             }
             tx.execute(
                 "INSERT INTO jobs (kind, target_id, state, enqueued_by_pid,
-                 enqueued_by_started_at, created_at, updated_at, origin, force)
-                 VALUES ('review', ?1, 'queued', ?2, ?3, ?4, ?4, ?5, ?6)",
+                 enqueued_by_started_at, created_at, updated_at, origin, force, reviewer_override)
+                 VALUES ('review', ?1, 'queued', ?2, ?3, ?4, ?4, ?5, ?6, ?7)",
                 params![
                     target_id,
                     pid,
                     started,
                     now,
                     request.origin.as_str(),
-                    request.force
+                    request.force,
+                    reviewer
                 ],
             )?;
             let job_id = tx.last_insert_rowid();

@@ -1,6 +1,7 @@
 mod appearance;
 mod error;
 mod raw;
+pub(crate) mod review;
 #[cfg(test)]
 mod tests;
 
@@ -25,6 +26,7 @@ pub(crate) struct Settings {
     max_retries: u32,
     pub appearance: Appearance,
     pub grok_output: GrokOutput,
+    pub review: review::Policy,
 }
 
 impl Default for Settings {
@@ -36,6 +38,7 @@ impl Default for Settings {
             max_retries: 2,
             appearance: Appearance::default(),
             grok_output: GrokOutput::default(),
+            review: review::Policy::default(),
         }
     }
 }

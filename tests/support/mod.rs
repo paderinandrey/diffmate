@@ -3,6 +3,7 @@
 mod envelope;
 mod fake_call;
 pub mod fake_claude;
+pub mod fake_codex;
 pub mod fake_gh;
 pub mod poison;
 pub mod sandbox;
