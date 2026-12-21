@@ -14,16 +14,16 @@ pub(super) async fn review_run<G: Git, H: Gh, A: Agent>(
     store: &Store,
     deps: &Deps<G, H, A>,
     (pr, job): (&PrRef, &EnqueuedJob),
-    (meta, revision): (&PrMeta, &Revision),
+    (meta, revision, choice): (&PrMeta, &Revision, &super::route::Choice),
     cancel: &CancelRx,
 ) -> ReviewResult {
-    let run = match store.insert_running_run(job, revision).await {
+    let run = match store.insert_review(job, revision, choice).await {
         Ok(run) => run,
         Err(error) => return job_failed(store, job, error.to_string()).await,
     };
     crash_point!("run-created");
     let ids = (pr, job.target_id, run);
-    let ran = agent_run::run_agent(paths, store, deps, ids, (meta, revision), cancel);
+    let ran = agent_run::run_agent(paths, store, deps, ids, (meta, revision, choice), cancel);
     let (outcome, mut prepared) = ran.await;
     let repo = paths.repo_dir(&pr.owner, &pr.repo);
     let mut warnings = std::mem::take(&mut prepared.warnings);

@@ -119,6 +119,34 @@ async fn version_six_preserves_older_drafts_without_fabricating_a_patch() {
 }
 
 #[tokio::test]
+async fn v8_upgrade_preserves_drafts_and_identifies_historical_grok_runs() {
+    let (_tmp, paths) = tokio::task::spawn_blocking(|| {
+        let (tmp, paths) = version_four(DRAFT);
+        let conn = Connection::open(paths.db()).unwrap();
+        for sql in [
+            include_str!("../../migrate_v5.sql"),
+            include_str!("../../migrate_v6.sql"),
+            include_str!("../../migrate_v7.sql"),
+            include_str!("../../migrate_v8.sql"),
+        ] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.pragma_update(None, "user_version", 8).unwrap();
+        (tmp, paths)
+    })
+    .await
+    .unwrap();
+    let store = Store::open(&paths).await.unwrap();
+    assert_eq!(store.displayed_draft(1).await.id, 1);
+    tokio::task::spawn_blocking(move || {
+        assert!(backed_up(&paths,8));
+        let conn=Connection::open(paths.db()).unwrap();
+        let correct: bool=conn.query_row("SELECT reviewer='grok' AND reviewer_model='cli-default' AND reviewer_reason='legacy' FROM runs WHERE id=1",[],|row|row.get(0)).unwrap();
+        assert!(correct);
+    }).await.unwrap();
+}
+
+#[tokio::test]
 async fn version_seven_is_backed_up_before_creating_the_thread_queue() {
     let (_tmp, paths) = tokio::task::spawn_blocking(|| {
         let (tmp, paths) = version_four(DRAFT);

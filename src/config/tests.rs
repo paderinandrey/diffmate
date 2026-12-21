@@ -99,6 +99,22 @@ proptest! {
     }
 }
 #[test]
+fn codex_requires_an_explicit_model_and_exact_repositories() {
+    for values in [
+        "mode='codex'",
+        "default='auto'",
+        "mode='other'",
+        "codex_repositories=['o/r']",
+        "codex_model='--oops'",
+        "codex_model='example'\ncodex_repositories=['o/*']",
+        "codex_model='example'\ncodex_repositories=['other/o/r']",
+    ] {
+        let config = format!("[review]\n{values}");
+        assert!(parse(&config, Path::new(PATH)).is_err(), "{config}");
+    }
+}
+
+#[test]
 fn grok_output_is_explicit_and_invalid_modes_are_rejected() {
     use super::GrokOutput;
     assert_eq!(Settings::default().grok_output, GrokOutput::Native);

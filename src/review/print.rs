@@ -7,12 +7,23 @@ use std::process::ExitCode;
 
 pub(super) async fn stored(store: &Store, job: JobId, pr: &PrRef) -> Result<ExitCode, Error> {
     result(
+        store,
         pr,
         &ReviewResult::from_stored(store.stored_result(job).await?, false),
     )
+    .await
 }
 
-pub(super) fn result(pr: &PrRef, result: &ReviewResult) -> Result<ExitCode, Error> {
+pub(super) async fn result(
+    store: &Store,
+    pr: &PrRef,
+    result: &ReviewResult,
+) -> Result<ExitCode, Error> {
+    if let ReviewResult::Succeeded { run_id, .. } | ReviewResult::RunFailed { run_id, .. } = result
+        && let Some(label) = store.reviewer_label(*run_id).await?
+    {
+        eprintln!("Reviewer: {}", render::sanitize(&label));
+    }
     let (stdout, stderr) = (std::io::stdout(), std::io::stderr());
     render::review(pr, result, &mut stdout.lock(), &mut stderr.lock())
         .map_err(Error::io("write the result"))?;

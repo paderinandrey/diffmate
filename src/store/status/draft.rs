@@ -17,6 +17,7 @@ pub(crate) struct DraftFinding {
 }
 
 pub(crate) struct DraftView {
+    pub reviewer: Option<String>,
     pub id: i64,
     pub head: String,
     pub diff_truncated: bool,
@@ -87,7 +88,8 @@ impl Store {
             let sql = format!(
                 "SELECT d.id, d.limitation, d.future_improvements, d.limitation_included,
                         r.head_sha, t.head_sha, t.head_checked_at,
-                        EXISTS(SELECT 1 FROM json_each(r.warnings) WHERE value = ?2)
+                        EXISTS(SELECT 1 FROM json_each(r.warnings) WHERE value = ?2),
+                        r.reviewer, r.reviewer_model, r.reviewer_reason
                  FROM targets t
                  JOIN runs r ON r.id = {} AND r.target_id = t.id
                  JOIN drafts d ON d.run_id = r.id
@@ -103,6 +105,7 @@ impl Store {
                     let known: Option<String> = row.get(5)?;
                     let checked: Option<i64> = row.get(6)?;
                     Ok(DraftView {
+                        reviewer: super::reviewer(row)?,
                         id,
                         findings: findings(conn, id)?,
                         limitation: row.get(1)?,

@@ -5,6 +5,23 @@ use crate::proc::run_tool;
 use std::path::Path;
 
 impl Git for GitCli {
+    async fn attribution(&self, repo: &Path, base: &str, head: &str) -> Option<super::Author> {
+        let range = format!("{base}..{head}");
+        let args = [
+            "log",
+            "-z",
+            "--no-show-signature",
+            "--max-count=1001",
+            "--format=%(trailers:key=Co-Authored-By,valueonly,unfold)",
+            &range,
+            "--",
+        ];
+        let output = Box::pin(run_tool("git", self.command(Some(repo), args)))
+            .await
+            .ok()?;
+        super::attribution::author(&output)
+    }
+
     async fn ensure_clone(
         &self,
         repo: &Path,

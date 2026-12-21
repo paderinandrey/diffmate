@@ -25,7 +25,7 @@ pub(super) async fn run_agent<G: Git, H: Gh, A: Agent>(
     store: &Store,
     deps: &Deps<G, H, A>,
     ids: (&PrRef, TargetId, RunId),
-    revisions: (&PrMeta, &Revision),
+    revisions: (&PrMeta, &Revision, &super::route::Choice),
     cancel: &CancelRx,
 ) -> (AgentOutcome, Prepared) {
     let mut warning = None;
@@ -46,12 +46,12 @@ async fn execute<G: Git, H: Gh, A: Agent>(
     store: &Store,
     deps: &Deps<G, H, A>,
     ids: (&PrRef, TargetId, RunId),
-    revisions: (&PrMeta, &Revision),
+    revisions: (&PrMeta, &Revision, &super::route::Choice),
     cancel: &CancelRx,
 ) -> (AgentOutcome, Prepared) {
     let run = ids.2;
     let mut stop = cancel.clone();
-    let preparing = prepare(paths, store, deps, ids, revisions);
+    let preparing = prepare(paths, store, deps, ids, (revisions.0, revisions.1));
     let (request, mut prepared) = match cancel::raced(&mut stop, preparing).await {
         None => {
             let cancelled = AgentOutcome::Cancelled {
@@ -78,6 +78,8 @@ async fn execute<G: Git, H: Gh, A: Agent>(
         }
     };
     let (hook, pids) = mpsc::unbounded_channel();
+    let mut request = request;
+    request.codex_model.clone_from(&revisions.2.codex_model);
     let request = request
         .with_guard(paths.state_dir().to_path_buf())
         .with_cancel(cancel.clone())

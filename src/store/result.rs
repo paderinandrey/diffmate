@@ -35,13 +35,15 @@ impl Store {
         &self,
         target: TargetId,
         head: &str,
+        choice: &crate::runner::route::Choice,
     ) -> Result<Option<RunId>, Error> {
+        let (reviewer, model) = (choice.provider(), choice.model().to_owned());
         let head = head.to_string();
         self.call(move |conn| {
             conn.query_row(
                 "SELECT id FROM runs WHERE target_id = ?1 AND head_sha = ?2
-                 AND state = 'succeeded' ORDER BY id DESC LIMIT 1",
-                params![target, head],
+                 AND reviewer = ?3 AND reviewer_model = ?4 AND state = 'succeeded' ORDER BY id DESC LIMIT 1",
+                params![target, head, reviewer, model],
                 |row| row.get(0),
             )
             .optional()

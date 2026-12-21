@@ -65,7 +65,7 @@ fn user_version_one_is_not_migrated() {
 #[test]
 fn a_newer_schema_is_not_rewritten() {
     let sandbox = ready();
-    let before = set_version(&sandbox, 9);
+    let before = set_version(&sandbox, 10);
     let (output, stdout) = doctor(&sandbox);
     assert_eq!(output.status.code(), Some(1));
     let schema = schema_line(&stdout);
@@ -74,7 +74,7 @@ fn a_newer_schema_is_not_rewritten() {
         "{schema}"
     );
     assert_eq!(fs::read(sandbox.db_path()).unwrap(), before);
-    assert_eq!(user_version(&sandbox), 9);
+    assert_eq!(user_version(&sandbox), 10);
 }
 
 #[test]

@@ -6,7 +6,7 @@ use tokio::io::AsyncWriteExt;
 
 const PROMPT: &str = include_str!("../../prompts/review.md");
 
-pub(super) async fn put(path: &Path, bytes: impl AsRef<[u8]>) -> Result<(), Error> {
+pub(crate) async fn put(path: &Path, bytes: impl AsRef<[u8]>) -> Result<(), Error> {
     let what = format!("write {}", path.display());
     let mut options = OpenOptions::new();
     options.write(true).create_new(true).mode(0o600);

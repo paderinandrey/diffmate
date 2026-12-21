@@ -28,18 +28,26 @@ pub(super) async fn run(mut args: impl Iterator<Item = OsString>) -> io::Result<
     if owner.read_u8().await? != START {
         return Err(io::Error::other("agent launch was not authorized"));
     }
+    let codex = program == "codex";
     let mut command = Command::new(program);
     command.env_clear();
-    for key in AUTH_ENV {
+    let keys = if codex {
+        crate::agent::codex::ENV
+    } else {
+        &AUTH_ENV
+    };
+    for key in keys.iter().copied() {
         if let Some(value) = std::env::var_os(key) {
             command.env(key, value);
         }
     }
-    command.envs(LOCKED_ENV.iter().copied());
+    if !codex {
+        command.envs(LOCKED_ENV.iter().copied());
+    }
     command.env("GIT_CONFIG_GLOBAL", "/dev/null");
     command.env("GIT_CONFIG_NOSYSTEM", "1");
     if !cwd.is_empty() {
-        command.current_dir(cwd);
+        command.current_dir(&cwd);
     }
     let first = args.next().ok_or_else(missing)?;
     let prompt = if first == "-p" {
@@ -48,7 +56,11 @@ pub(super) async fn run(mut args: impl Iterator<Item = OsString>) -> io::Result<
         None
     };
     command.arg(first).args(&prompt).args(args);
-    let stdin = if prompt.is_some() {
+    let stdin = if codex && !cwd.is_empty() {
+        let path = std::path::Path::new(&cwd).join("input.txt");
+        let file = tokio::fs::File::open(path).await?;
+        Stdio::from(file.into_std().await)
+    } else if prompt.is_some() {
         Stdio::piped()
     } else {
         Stdio::null()

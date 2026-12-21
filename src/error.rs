@@ -5,6 +5,8 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub(crate) enum Error {
+    #[error("{0}")]
+    Reviewer(&'static str),
     #[error("HOME is not set")]
     NoHome,
     #[error("git was not found in PATH")]

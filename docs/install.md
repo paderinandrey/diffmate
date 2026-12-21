@@ -157,6 +157,75 @@ Switching modes does not change accounts, grant extra tools or retry
 a failed review. To return to native output, remove the setting and
 restart `watch`.
 
+## Choosing a reviewer
+
+Grok remains the default. To allow Codex for specific repositories, add
+a `[review]` table to `~/.config/diffmate/config.toml`. Replace the sample
+repository and model with ones you have approved. Each review can use
+your account quota. There is no spending cap in diffmate.
+
+```toml
+[review]
+mode = "auto"
+default = "grok"
+codex_model = "gpt-5.4"
+codex_repositories = ["example/widgets"]
+```
+
+- `mode` accepts `grok`, `codex` or `auto`. The optional `default` for ambiguous
+  authorship accepts `grok` or `codex`.
+- Codex needs a model and an exact, case-insensitive repository entry.
+  Wildcards are invalid. An explicit Codex request outside the list
+  fails before either agent runs. Auto stays with Grok outside the list.
+- Auto looks only at Git's `Co-Authored-By` trailers from the fetched
+  merge base through the reviewed head. Consistent Claude attribution
+  selects Codex. Codex attribution selects Grok. Missing or conflicting
+  attribution, unknown co-authors and ranges above 1,000 commits use
+  the default. Anyone who can write a commit message can influence
+  this choice within the permitted repositories.
+- A manual choice takes precedence. Jobs with different overrides stay
+  separate. The runner uses its own settings, including when a request
+  goes to a running `watch`. Restart it after editing the config.
+
+```text
+diffmate review https://github.com/example/widgets/pull/42 --reviewer codex
+diffmate review https://github.com/example/widgets/pull/42 --reviewer grok
+```
+
+A successful review can be reused for the same head, reviewer and model.
+Use `--force` for a fresh draft. Retries keep the original provider and
+model and fail if Codex permission has been withdrawn. A model failure
+never triggers a review by another provider. You can see the selection
+in the review output, status and draft. Ordinary Grok runs keep the
+existing display. GitHub publication still requires your confirmation.
+
+### Codex setup and scope
+
+Use Codex CLI 0.179.0 or newer. Include the directory containing `codex`
+in the LaunchAgent PATH. Use a separate Codex home for this account.
+Keep it free of instructions, skills and MCP configuration.
+
+```sh
+export CODEX_HOME="$HOME/Library/Application Support/diffmate/codex"
+mkdir -p -m 700 "$CODEX_HOME"
+codex login
+diffmate doctor
+```
+
+`doctor` checks the CLI version and advertised flags when repositories
+are configured. It does not check the login or call a model. The first
+real run can still fail if the account lacks access to the chosen model.
+
+Codex receives the prepared PR metadata, diff, discussion, CI, earlier
+findings and merge-base rules over stdin. It cannot browse the checkout
+for additional context. Inputs over 512 KiB after JSON encoding fail
+before the model call. The CLI runs outside the checkout with an isolated
+home, read-only sandbox and ephemeral sessions. Shell, web search, hooks,
+plugins, apps and subagents are disabled. The model service still needs a
+network connection. The [CLI schema](../schemas/codex.schema.json) requires
+every property. The [local schema](../schemas/review.schema.json) also
+checks anchor consistency before a draft can be saved.
+
 ## Appearance and navigation
 
 Add this optional section at the end of `~/.config/diffmate/config.toml`.
@@ -356,9 +425,10 @@ still update the thread between them.
 ## Update
 
 Close older `tui` and `review` processes before restarting `watch` with
-the new binary. The first command that opens a v7 database for writing
-saves `diffmate.db.v7-backup` beside it before migrating to v8. Upgrading
-from v6 also saves the original database as `diffmate.db.v6-backup`. The
+the new binary. The first command that opens a v8 database for writing
+saves `diffmate.db.v8-backup` beside it before migrating to v9. Older
+versions get a backup with their original version number. Existing runs
+are recorded as Grok with the CLI default model. The
 `status` and `doctor` commands do not migrate the database.
 
 A second bootstrap is not how a new binary is picked up. Copy the binary

@@ -1,5 +1,7 @@
 #[path = "agent_contract/classification.rs"]
 mod classification;
+#[path = "agent_contract/codex.rs"]
+mod codex;
 #[path = "agent_contract/cursor.rs"]
 mod cursor;
 mod support;

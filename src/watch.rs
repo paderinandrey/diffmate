@@ -7,7 +7,7 @@ mod service_tests;
 mod timing;
 mod wait;
 
-use crate::agent::claude::ClaudeCli;
+use crate::agent::ReviewCli;
 use crate::app::AppConfig;
 use crate::cancel::StopReason;
 use crate::crash::crash_point;
@@ -40,7 +40,7 @@ async fn execute(config: &AppConfig) -> Result<(), Error> {
     let deps = Deps {
         git: GitCli::new(&config.env),
         gh: GhCli::new(&config.env),
-        agent: ClaudeCli::new(&config.env)?.with_output(config.settings.grok_output),
+        agent: ReviewCli::new(config)?,
         settings: config.settings.clone(),
     };
     let path = config.paths.lock();

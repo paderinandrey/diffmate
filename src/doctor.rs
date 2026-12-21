@@ -43,25 +43,32 @@ fn print_line(text: &str) {
 
 pub(crate) async fn run(config: &AppConfig) -> ExitCode {
     let auth = gh_auth::Live::new(config);
-    let (storage, mode) = storage::check(config).await;
+    let (storage, settings) = storage::check(config).await;
+    let mode = settings.grok_output;
     let agent = grok::Live::new(config, mode);
     let (schema, rejected) = schema::check(config).await;
-    let mut grok = grok::check(&agent).await;
-    if grok.passed && mode == crate::config::GrokOutput::Cursor {
-        grok = Check::pass("grok: ok — cursor mode, local JSON validation (no model call)");
-    } else if grok.passed && rejected {
-        grok = Check::fail(format!(
-            "grok: last review failed — {}",
-            crate::agent::envelope::CURSOR_REJECTION
-        ));
+    let mut checks = vec![gh_auth::check(&auth).await];
+    if settings.review.mode != crate::config::review::Mode::Codex {
+        let mut grok = grok::check(&agent).await;
+        if grok.passed && mode == crate::config::GrokOutput::Cursor {
+            grok = Check::pass("grok: ok — cursor mode, local JSON validation (no model call)");
+        } else if grok.passed && rejected {
+            grok = Check::fail(format!(
+                "grok: last review failed — {}",
+                crate::agent::envelope::CURSOR_REJECTION
+            ));
+        }
+        checks.push(grok);
     }
-    let checks = [
-        gh_auth::check(&auth).await,
-        grok,
-        storage,
-        lock_line::check(config).await,
-        schema,
-    ];
+    if !settings.review.codex_repositories.is_empty() {
+        let env = crate::agent::codex::environment(config);
+        checks.push(match crate::agent::codex::probe(&env, None).await {
+            Ok(true) => Check::pass("codex: ok — CLI flags only (no login or model check)"),
+            Ok(false) => Check::fail("codex: probe did not finish"),
+            Err(error) => Check::fail(format!("codex: {error}")),
+        });
+    }
+    checks.extend([storage, lock_line::check(config).await, schema]);
     let passed = checks.iter().all(|check| check.passed);
     for check in &checks {
         print_line(&check.text);

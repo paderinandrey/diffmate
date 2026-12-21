@@ -124,6 +124,10 @@ fn revision(frame: &mut Frame<'_>, mut area: Rect, draft: &DraftView, skin: Skin
             None if freshness.starts_with("current:") => (freshness, p.teal),
             None => (format!("Reviewed {head:.12}{gap}{freshness}"), p.muted),
         };
+        let revision = match &draft.reviewer {
+            Some(label) => format!("{revision}{gap}{}", sanitize(label)),
+            None => revision,
+        };
         let lines = super::wrapped(&revision, area.width, 1 + u16::from(area.height >= 6));
         let height = u16::try_from(lines.height()).unwrap_or(1);
         frame.render_widget(Paragraph::new(lines).style(style), Rect { height, ..area });

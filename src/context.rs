@@ -16,7 +16,7 @@ use crate::pr_url::PrRef;
 use crate::store::records::Revision;
 use crate::store::{RunId, Store, TargetId};
 use caps::{DIFF_CAP, cap_diff};
-use files::put;
+pub(crate) use files::put;
 use std::collections::HashSet;
 use std::path::Path;
 
