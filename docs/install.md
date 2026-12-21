@@ -182,9 +182,60 @@ appear together. On a smaller terminal, press Tab to switch panes. An older
 draft without a saved patch still opens as a list. Run
 `diffmate review <pr-url> --force` to create a new draft with a patch.
 
+Press `f` from the draft or diff to browse changed files. The AI column
+counts inline findings, including decided ones. Open GH counts unresolved
+threads from the saved snapshot, including outdated threads. A question
+mark means the snapshot was unavailable. Folder counts include all
+descendants. At 100 columns or more the right pane shows a summary for
+the selected file. The footer shows its path and any rename.
+
+Use Up, Down, Page Up, Page Down, Home and End to move. Left collapses
+a folder or moves to its parent. Right expands it or enters its first
+child. Enter toggles a folder or opens a file at its first undecided
+finding, then prefers an open discussion if visible. Esc, Tab or `f`
+closes the tree without changing files. Review actions are disabled
+inside the tree.
+
+From a draft or diff, `{` and `}` jump between inline AI findings,
+including decided ones. `t` and `T` jump to the next and previous
+unresolved GitHub thread, revealing hidden threads. Both pairs follow
+the diff across files and wrap at the ends. Detached threads keep their
+labels. These commands read the snapshot without contacting GitHub.
+
+### Review filters
+
+Press `F` from the findings list, diff or file tree. Use Up or Down to
+choose a field, then Left or Right to change its value. Home and End jump
+to the first and last options. Page Up and Page Down move ten options.
+Enter applies the selection. Esc discards it. Press `0` in the menu to
+clear the pending choices, or outside the menu to reset immediately.
+
+- **AI severity** limits the list and inline findings to high, medium
+  or low. Older drafts without a patch can still use this filter.
+- **GitHub status** selects open, resolved or outdated discussions.
+  Outdated threads can be open or resolved.
+- **GitHub author** matches the person who started the thread. All replies
+  stay with the opening comment. Author and status apply together.
+
+Filtering leaves the code and file paths visible. Tree counts and jumps
+respect the selection. With a GitHub filter, the Matches column and
+`t` / `T` include all matching discussions, even resolved ones. With
+no GitHub filter they count and visit open threads. `G` refreshes the
+data without clearing filters. Closing or replacing the draft resets them.
+
+Decisions always refer to the original finding. The progress bar, preview
+and submission cover the whole draft. If a filter hides undecided findings,
+`K` is disabled until the filter is cleared or those findings are decided.
+
+### Diff controls
+
 | Key in the diff | Action |
 | --- | --- |
 | Tab or Esc | Return to findings |
+| `f` | Browse the changed-file tree |
+| `F` / `0` | Open review filters or reset them |
+| `{` / `}` | Previous or next inline AI finding |
+| `t` / `T` | Next or previous open or filtered GitHub thread |
 | Up / Down | Move between lines and inline comments, or scroll a long comment |
 | Left / Right | Scroll code horizontally |
 | Page Up / Page Down, Home / End | Move by page or jump to an end of the file |
@@ -194,6 +245,9 @@ draft without a saved patch still opens as a list. Run
 | `k` / `d` / `e` | Keep, drop or edit the selected AI finding |
 | `v` | Toggle unified and side-by-side views. Below 76 columns the diff stays unified. |
 | `g` | Hide or show GitHub threads |
+| `G` | Refresh GitHub discussions for the open draft |
+| `R` | Write a reply to the selected GitHub thread in `$EDITOR` |
+| `X` | Preview Resolve for an open thread or Reopen for a resolved thread |
 | Space | Toggle up to 30 lines of surrounding context |
 | `O` | Open the source line in `$EDITOR` |
 | `p` | Preview the review without sending |
@@ -202,11 +256,20 @@ The left side comes from the recorded merge base. The right side comes
 from the reviewed head. Multiple findings can share an anchor. An
 unanchored finding stays in the list. Return to the draft to publish.
 
-GitHub replies and resolution states reflect the time of review. Threads
+A draft opens with the GitHub snapshot from the time of review. Press
+`G` in the draft, diff or file tree to fetch the current threads, replies
+and resolution states. This read uses `gh` and does not run the agent.
+The refreshed view lasts until you close or replace the draft. Reopening
+it restores the original snapshot. Press `Esc` to cancel. If the read
+fails or times out after five seconds, the current view stays intact.
+
+The refresh checks the PR head, updates draft freshness and recounts
+open discussions. If the head differs from the reviewed commit, all
+refreshed threads appear separately from the code. A newer head observation
+or a replacement draft invalidates a pending refresh. Threads
 without a verified side, line or matching head, including outdated threads,
 appear separately at the end of the file. Threads outside the saved patch
 appear after the first file. A snapshot can be unavailable or truncated.
-The viewer cannot reply to or resolve a thread.
 
 Space and `O` use pinned commits in the local bare clone. If Git no longer
 has those objects, the stored patch remains available. Expanded patches
@@ -219,11 +282,42 @@ Syntax highlighting uses the bundled syntect grammars. Unknown languages,
 long lines and text beyond the highlighting budget remain readable in
 plain text. Set `NO_COLOR=1` to disable syntax colors.
 
+### Reply, resolve and reopen
+
+Select a GitHub discussion in the diff. Use `t` to find an open thread.
+To find a closed one, use `F`, choose resolved status and press Enter,
+then `t`. If a saved thread has no GitHub ID, press `G` first.
+
+Press uppercase `R` to compose a reply in a blocking `$EDITOR`. Save
+and exit to preview the text. A blank reply cancels. Replies must be
+plain UTF-8 text of at most 64 KiB. Uppercase `X` opens a confirmation
+for the status change shown in the shortcut bar. Lowercase `x` still
+opens the separate discard prompt from the draft list.
+
+Check the PR, commit, account and selected conversation. Use Up, Down,
+Page Up, Page Down, Home or End to scroll long previews. Cancel is
+selected initially. Press Right and then Enter to confirm. Esc cancels.
+These actions are separate from submitting the draft review.
+
+The runner checks the current account, pending reviews, PR head,
+permission and thread contents before sending. A changed or incomplete
+thread blocks the write. Use `G` to check the latest state. A confirmed
+action is stored in SQLite with the reply and selected discussion. It
+can run after the TUI closes. Only one action can be pending for a given
+draft or thread. The TUI reloads discussions when it sees the action
+succeed. A failed refresh does not undo a successful write.
+
+An interrupted or unconfirmed write is never retried automatically.
+Check the thread on GitHub before deciding whether to try again. The
+checks and the GitHub write are separate requests, so another user can
+still update the thread between them.
+
 ## Update
 
 Close older `tui` and `review` processes before restarting `watch` with
-the new binary. The first command that opens a v6 database for writing
-saves `diffmate.db.v6-backup` beside it before migrating to v7. The
+the new binary. The first command that opens a v7 database for writing
+saves `diffmate.db.v7-backup` beside it before migrating to v8. Upgrading
+from v6 also saves the original database as `diffmate.db.v6-backup`. The
 `status` and `doctor` commands do not migrate the database.
 
 A second bootstrap is not how a new binary is picked up. Copy the binary

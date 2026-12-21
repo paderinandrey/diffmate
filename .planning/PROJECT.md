@@ -37,17 +37,17 @@ Every PR where my review is directly requested gets an honest, ready-to-read dra
 
 ### Active
 
-[v1.1 Interactive Review](phases/06-interactive-review/06-01-PLAN.md) adds a read-only patch viewer with inline AI decisions, GitHub discussions, expanded context and editor access.
+[v1.2 Files and discussions](phases/07-review-navigation/07-01-PLAN.md) starts with a file tree and navigation between AI findings and GitHub threads.
 
 ## Current State
 
-Phase 6 passed [local verification](phases/06-interactive-review/06-01-SUMMARY.md) on 2026-12-20. The v1.1 release is pending.
+Phase 6 passed [local verification](phases/06-interactive-review/06-01-SUMMARY.md) on 2026-12-20. [PR #19](https://github.com/paderinandrey/diffmate/pull/19) merged on 2026-12-21. The v1.1 release is pending.
 
 v1.0 SPEC shipped on 2026-11-14. Five phases, 43 plans. The review agent is the grok CLI. Archive: `.planning/milestones/v1.0-ROADMAP.md` and `.planning/milestones/v1.0-REQUIREMENTS.md`. The crate version in `Cargo.toml` stays `0.1.0`.
 
 ## Next Milestone Goals
 
-None named.
+The [roadmap](ROADMAP.md) continues with large reviews and comparisons across runs.
 
 ### Out of Scope
 

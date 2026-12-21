@@ -2,11 +2,21 @@
 
 ## Milestones
 
+- **v1.2 Files and discussions** — [Phase 7](phases/07-review-navigation/07-01-PLAN.md) starts with the changed-file tree and comment navigation.
+- **v1.3 Large reviews** — search within diffs, mark files as viewed and compare revisions after a push.
+- **v1.4 Repeat reviews** — distinguish fixed, remaining, new and uncertain findings across runs.
+
 - **v1.1 Interactive Review** — [Phase 6](phases/06-interactive-review/06-01-PLAN.md) · [Local verification](phases/06-interactive-review/06-01-SUMMARY.md)
 
 - ✅ **v1.0 SPEC** — Phases 1-5 (shipped 2026-11-14)
 
 ## Phases
+
+- [x] Phase 7 — [File tree and comment navigation](phases/07-review-navigation/07-01-SUMMARY.md), verified locally.
+- [x] Phase 8 — [Refresh GitHub discussions](phases/08-discussion-refresh/08-01-SUMMARY.md) without a new agent run, verified locally.
+- [x] Phase 9 — [Review filters](phases/09-review-filters/09-01-SUMMARY.md) for author, status and severity, verified locally.
+- [x] Phase 10 — [Reply, resolve and reopen](phases/10-thread-actions/10-01-SUMMARY.md) on a selected GitHub thread, verified with a local fixture.
+- [x] Phase 6 — Interactive review merged in [PR #19](https://github.com/paderinandrey/diffmate/pull/19). Release and live acceptance remain separate.
 
 <details>
 <summary>✅ v1.0 SPEC (Phases 1-5) — SHIPPED 2026-11-14</summary>
