@@ -84,7 +84,7 @@ mod tests {
         pr_url::PrRef,
         store::{
             Store,
-            poll::{Absent, SeenRequest},
+            poll::{Absent, Observation, SeenRequest},
         },
     };
 
@@ -102,15 +102,18 @@ mod tests {
             repo: "r".into(),
             number: 1,
         };
-        let seen = |sha: &str| {
-            vec![SeenRequest {
-                pr: pr.clone(),
-                is_draft: false,
-                head_sha: Some(sha.into()),
-            }]
+        let seen = |started, sha: &str| {
+            vec![Observation::new(
+                started,
+                SeenRequest {
+                    pr: pr.clone(),
+                    is_draft: false,
+                    head_sha: Some(sha.into()),
+                },
+            )]
         };
         store
-            .apply_poll_since(seen("base"), vec![], 1, 2, 100, &process)
+            .apply_observations(seen(1, "base"), vec![], 2, 100, &process)
             .await
             .unwrap();
         assert!(
@@ -127,16 +130,19 @@ mod tests {
             })
             .await
             .unwrap();
-        let absent = vec![(
-            pr.clone(),
-            Absent::Open {
-                head_sha: Some("old".into()),
-                is_draft: false,
-            },
+        let absent = vec![Observation::new(
+            3,
+            (
+                pr.clone(),
+                Absent::Open {
+                    head_sha: Some("old".into()),
+                    is_draft: false,
+                },
+            ),
         )];
-        for (hits, missing) in [(seen("old"), vec![]), (vec![], absent)] {
+        for (hits, missing) in [(seen(3, "old"), vec![]), (vec![], absent)] {
             store
-                .apply_poll_since(hits, missing, 3, time + 1, 100, &process)
+                .apply_observations(hits, missing, time + 1, 100, &process)
                 .await
                 .unwrap();
             let sql = "SELECT head_sha='fresh' AND head_checked_at=?1 AND queued_head='fresh' FROM targets";
@@ -147,7 +153,7 @@ mod tests {
             assert!(fresh);
         }
         store
-            .apply_poll_since(seen("next"), vec![], time + 2, time + 5, 100, &process)
+            .apply_observations(seen(time + 2, "next"), vec![], time + 5, 100, &process)
             .await
             .unwrap();
         let sql = "SELECT next_attempt_at FROM jobs WHERE state='queued'";
@@ -156,5 +162,77 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(due, time + 105);
+    }
+    #[tokio::test]
+    async fn one_poll_can_include_reads_on_both_sides_of_a_refresh() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&Paths::from_home(dir.path())).await.unwrap();
+        let process = ProcessInfo {
+            pid: 1,
+            started_at_ms: 0,
+        };
+        let pr = |number| PrRef {
+            owner: "owner".into(),
+            repo: "repo".into(),
+            number,
+        };
+        let hit = |number, started, sha: &str| {
+            Observation::new(
+                started,
+                SeenRequest {
+                    pr: pr(number),
+                    is_draft: false,
+                    head_sha: Some(sha.into()),
+                },
+            )
+        };
+        store
+            .apply_observations(
+                vec![hit(1, 1, "refresh"), hit(2, 1, "refresh")],
+                vec![],
+                20,
+                100,
+                &process,
+            )
+            .await
+            .unwrap();
+        let missing = Observation::new(
+            21,
+            (
+                pr(2),
+                Absent::Open {
+                    head_sha: Some("new".into()),
+                    is_draft: false,
+                },
+            ),
+        );
+        store
+            .apply_observations(vec![hit(1, 19, "old")], vec![missing], 30, 100, &process)
+            .await
+            .unwrap();
+        let heads = store
+            .call(|db| {
+                let mut query = db.prepare(
+                    "SELECT head_sha,head_checked_at,queued_head FROM targets ORDER BY number",
+                )?;
+                query
+                    .query_map([], |r| {
+                        Ok((
+                            r.get::<_, String>(0)?,
+                            r.get::<_, i64>(1)?,
+                            r.get::<_, String>(2)?,
+                        ))
+                    })?
+                    .collect::<rusqlite::Result<Vec<_>>>()
+            })
+            .await
+            .unwrap();
+        assert_eq!(
+            heads,
+            [
+                ("refresh".into(), 20, "refresh".into()),
+                ("new".into(), 30, "new".into())
+            ]
+        );
     }
 }

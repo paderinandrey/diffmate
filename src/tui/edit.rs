@@ -18,6 +18,7 @@ pub enum Edited {
     Note(String, PathBuf),
     Message(&'static str),
     RejectedReply(&'static str, PathBuf),
+    UnavailableReply(&'static str),
 }
 const FAILED: &str = "the editor could not be started";
 const SHAPE: &str = "the editor file must be a title, a blank line, and a body";
@@ -36,13 +37,23 @@ pub async fn run(editor: Option<&str>, cache: &Path, piece: &Piece, live: bool, 
     let outcome = spawn.launch(&argv, &path).await;
     drop(held);
     let saved = match outcome.as_ref() {
-        Ok(status) if status.success() => tokio::fs::read(&path).await.ok(),
+        Ok(status) if status.success() => match tokio::fs::read(&path).await {
+            Ok(bytes) => Some(bytes),
+            Err(error) if matches!(piece, Piece::Reply) => {
+                let reason = if error.kind() == io::ErrorKind::NotFound {
+                    "The editor removed the reply file. Nothing sent."
+                } else {
+                    "Could not read the edited reply. Nothing sent."
+                };
+                return Ok(Edited::UnavailableReply(reason));
+            }
+            Err(_) => None,
+        },
         _ => None,
     };
     let edit = match outcome {
         Err(_) => Edited::Message(FAILED),
         Ok(status) if !status.success() => Edited::Same,
-        Ok(_) if saved.is_none() && matches!(piece, Piece::Reply) => Edited::RejectedReply("Cannot read the reply file.", path.clone()),
         Ok(_) => saved.map_or(Edited::Message(FAILED), |got| changed(piece, &original, &got, &path)),
     };
     if matches!(edit, Edited::Same | Edited::Message(_)) {

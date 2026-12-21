@@ -12,6 +12,17 @@ mod schedule;
 mod tests;
 mod tracking;
 
+pub(crate) struct Observation<T> {
+    pub started: i64,
+    pub value: T,
+}
+
+impl<T> Observation<T> {
+    pub fn new(started: i64, value: T) -> Self {
+        Self { started, value }
+    }
+}
+
 pub(crate) struct SeenRequest {
     pub pr: PrRef,
     pub is_draft: bool,
@@ -61,15 +72,22 @@ impl Store {
         debounce_ms: i64,
         process: &ProcessInfo,
     ) -> Result<(), Error> {
-        self.apply_poll_since(seen, absent, now_ms, now_ms, debounce_ms, process)
+        let seen = seen
+            .into_iter()
+            .map(|s| Observation::new(now_ms, s))
+            .collect();
+        let absent = absent
+            .into_iter()
+            .map(|a| Observation::new(now_ms, a))
+            .collect();
+        self.apply_observations(seen, absent, now_ms, debounce_ms, process)
             .await
     }
 
-    pub async fn apply_poll_since(
+    pub async fn apply_observations(
         &self,
-        seen: Vec<SeenRequest>,
-        absent: Vec<(PrRef, Absent)>,
-        read_started: i64,
+        seen: Vec<Observation<SeenRequest>>,
+        absent: Vec<Observation<(PrRef, Absent)>>,
         now_ms: i64,
         debounce_ms: i64,
         process: &ProcessInfo,
@@ -78,15 +96,7 @@ impl Store {
         self.call(move |conn| {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
             tracking::apply(&tx, &seen, &absent, now_ms)?;
-            schedule::apply(
-                &tx,
-                &seen,
-                &absent,
-                (read_started, now_ms),
-                debounce_ms,
-                pid,
-                started,
-            )?;
+            schedule::apply(&tx, &seen, &absent, now_ms, debounce_ms, pid, started)?;
             tx.commit()
         })
         .await

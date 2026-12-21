@@ -292,7 +292,9 @@ then `t`. If a saved thread has no GitHub ID, press `G` first.
 Press uppercase `R` to compose a reply in a blocking `$EDITOR`. Save
 and exit to preview the text. A blank reply cancels. Replies must be
 plain UTF-8 text of at most 64 KiB. If validation fails, diffmate keeps
-the private editor file and displays its path so you can recover the text.
+the private editor file and opens a scrollable view with the reason and
+full recovery path. Use End to see the filename, then Esc to return. If
+the editor deleted the file, diffmate reports this and sends nothing.
 Uppercase `X` opens a confirmation
 for the status change shown in the shortcut bar. Lowercase `x` still
 opens the separate discard prompt from the draft list.

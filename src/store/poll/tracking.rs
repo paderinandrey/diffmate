@@ -1,4 +1,4 @@
-use super::{Absent, SeenRequest};
+use super::{Absent, Observation, SeenRequest};
 use crate::pr_url::PrRef;
 use crate::store::TargetId;
 use rusqlite::{OptionalExtension, Transaction, params};
@@ -25,14 +25,16 @@ fn stop_automatic(tx: &Transaction, id: TargetId, now: i64, reason: &str) -> rus
 
 pub(super) fn apply(
     tx: &Transaction,
-    seen: &[SeenRequest],
-    absent: &[(PrRef, Absent)],
+    seen: &[Observation<SeenRequest>],
+    absent: &[Observation<(PrRef, Absent)>],
     now: i64,
 ) -> rusqlite::Result<()> {
-    for row in seen {
+    for observation in seen {
+        let row = &observation.value;
         see(tx, &row.pr, now)?;
     }
-    for (pr, kind) in absent {
+    for observation in absent {
+        let (pr, kind) = &observation.value;
         miss(tx, pr, kind, now)?;
     }
     Ok(())

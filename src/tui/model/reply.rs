@@ -32,13 +32,17 @@ impl Session {
             edit::Edited::RejectedReply(reason, path) => (reason, path),
             other => {
                 let reason = match other {
-                    edit::Edited::Message(reason) => reason,
+                    edit::Edited::Message(reason) | edit::Edited::UnavailableReply(reason) => {
+                        reason
+                    }
                     _ => "Reply cancelled.",
                 };
                 self.set_notice(reason.into());
                 return Ok(None);
             }
         };
+        self.panel = Some(crate::tui::panel::Panel::recovery(self.skin, reason, &path));
+        self.panel_generation += 1;
         self.set_notice(format!("{reason} Saved at {}", path.display()));
         Ok(None)
     }

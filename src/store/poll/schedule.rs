@@ -1,5 +1,5 @@
 use super::tracking;
-use super::{Absent, SeenRequest};
+use super::{Absent, Observation, SeenRequest};
 use crate::pr_url::PrRef;
 use crate::store::TargetId;
 use rusqlite::Transaction;
@@ -20,9 +20,9 @@ struct When {
 
 pub(super) fn apply(
     tx: &Transaction,
-    seen: &[SeenRequest],
-    absent: &[(PrRef, Absent)],
-    (read_started, now): (i64, i64),
+    seen: &[Observation<SeenRequest>],
+    absent: &[Observation<(PrRef, Absent)>],
+    now: i64,
     debounce: i64,
     pid: u32,
     started: i64,
@@ -33,17 +33,25 @@ pub(super) fn apply(
         pid,
         started,
     };
-    for row in seen {
+    for observation in seen {
+        let row = &observation.value;
         if let Some(id) = tracking::target_id(tx, &row.pr)? {
-            let head = write::note(tx, id, row.head_sha.as_deref(), read_started, when.now)?;
+            let head = write::note(
+                tx,
+                id,
+                row.head_sha.as_deref(),
+                observation.started,
+                when.now,
+            )?;
             arm(tx, id, row.is_draft, head.as_deref(), &when)?;
         }
     }
-    for (pr, kind) in absent {
+    for observation in absent {
+        let (pr, kind) = &observation.value;
         let Some(id) = tracking::target_id(tx, pr)? else {
             continue;
         };
-        let head = write::note(tx, id, observed(kind), read_started, when.now)?;
+        let head = write::note(tx, id, observed(kind), observation.started, when.now)?;
         if let Absent::Open { is_draft, .. } = kind {
             arm(tx, id, *is_draft, head.as_deref(), &when)?;
         }

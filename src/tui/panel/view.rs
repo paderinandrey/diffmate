@@ -15,6 +15,8 @@ impl Panel {
         if area.height >= 2 {
             let title = if let super::Kind::History(label) = &self.kind {
                 format!(" Thread actions  /  {}  /  read only", sanitize(label))
+            } else if matches!(self.kind, super::Kind::Recovery) {
+                " Reply not sent".to_string()
             } else if self.is_preview() {
                 let label = session.rows.get(session.selected).map_or("", |r| &r.label);
                 format!(

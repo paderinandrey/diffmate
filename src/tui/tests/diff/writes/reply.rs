@@ -80,7 +80,63 @@ async fn rejected_reply_is_recoverable_with_a_specific_error() {
         assert!(std::path::Path::new(file).starts_with(&cache));
         assert_eq!(tokio::fs::read(file).await.unwrap(), bytes);
         assert!(!session.confirming());
+        press(&tmp, &store, &gh, &mut session, &[Esc]).await;
     }
+    assert_eq!(
+        count(&store, "SELECT count(*) FROM thread_actions").await,
+        0
+    );
+}
+#[tokio::test]
+async fn long_recovery_paths_remain_scrollable_and_missing_files_are_reported() {
+    use std::os::unix::fs::PermissionsExt;
+    let (tmp, store, gh) = setup().await;
+    let mut session = fixture::open_session(&store, &paths(&tmp).lock()).await;
+    let editor = tmp.path().join("editor");
+    tokio::fs::write(&editor, "#!/bin/sh\nprintf '\\377' > \"$1\"\n")
+        .await
+        .unwrap();
+    tokio::fs::set_permissions(&editor, std::fs::Permissions::from_mode(0o700))
+        .await
+        .unwrap();
+    let cache = tmp.path().join("very-long-address".repeat(10));
+    session.prepare(editor.to_str().map(str::to_owned), cache, false);
+    press(
+        &tmp,
+        &store,
+        &gh,
+        &mut session,
+        &[Enter, Tab, Char('t'), Char('R')],
+    )
+    .await;
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(40, 5)).unwrap();
+    tui::draw_scripted(&mut term, &mut session);
+    assert!(term.backend().to_string().contains("UTF-8"));
+    session.navigate(key(KeyCode::End)).unwrap();
+    tui::draw_scripted(&mut term, &mut session);
+    let last = term.backend().to_string();
+    let shown = last
+        .lines()
+        .skip(1)
+        .take(3)
+        .map(|s| s.trim_matches('"').trim_end())
+        .collect::<String>();
+    let name = format!("thread-reply-{}-0", std::process::id());
+    assert!(
+        shown.ends_with(&name) && last.contains("Esc back"),
+        "{last}"
+    );
+    session.navigate(key(Esc)).unwrap();
+    tokio::fs::write(&editor, "#!/bin/sh\n/bin/rm -- \"$1\"\n")
+        .await
+        .unwrap();
+    press(&tmp, &store, &gh, &mut session, &[Char('R')]).await;
+    let notice = session.notice().unwrap();
+    assert!(
+        notice.contains("removed") && !notice.contains("Saved at"),
+        "{notice}"
+    );
+    assert!(session.panel.is_none());
     assert_eq!(
         count(&store, "SELECT count(*) FROM thread_actions").await,
         0

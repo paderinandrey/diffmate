@@ -9,6 +9,7 @@ enum Kind {
     Help,
     Preview,
     History(String),
+    Recovery,
 }
 
 pub(super) struct Panel {
@@ -18,6 +19,19 @@ pub(super) struct Panel {
 }
 
 impl Panel {
+    pub fn recovery(skin: Skin, reason: &str, path: &std::path::Path) -> Self {
+        let p = skin.colors;
+        Self {
+            kind: Kind::Recovery,
+            lines: vec![
+                (p.orange.bold(), reason.into()),
+                (p.teal, "Saved at".into()),
+                (p.text, crate::render::sanitize(&path.to_string_lossy())),
+            ],
+            offset: 0,
+        }
+    }
+
     pub fn history(
         skin: Skin,
         label: String,
