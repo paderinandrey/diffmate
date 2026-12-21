@@ -8,7 +8,7 @@ use crate::pr_url::PrRef;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::future::Future;
 
-struct StallView;
+pub(super) struct StallView;
 
 fn pending<T>() -> impl Future<Output = Result<T, Error>> + Send {
     std::future::pending()

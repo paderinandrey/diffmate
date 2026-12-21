@@ -1,8 +1,14 @@
 mod actions;
+mod files;
+mod filters;
 mod local;
+mod navigation;
 mod newline;
+mod refresh;
 mod source;
 mod threads;
+mod tree;
+mod writes;
 
 use super::queue::{key, open, seed};
 use crate::store::Store;
@@ -16,7 +22,7 @@ const PATCH: &str = "diff --git a/src/old.rs b/src/a.rs\nrename from src/old.rs\
 async fn sample(store: &Store) {
     seed(store, 1).await;
     let threads = json!({"matched":true,"truncated":false,"items":[
-        {"path":"src/a.rs","line":4,"side":"RIGHT","resolved":false,"outdated":false,
+        {"id":"A","path":"src/a.rs","line":4,"side":"RIGHT","resolved":false,"outdated":false,
         "comments":[{"author":"alice","body":"Please check rounding","created_at":"10:03"},
         {"author":"bob","body":"Follow-up reply","created_at":"10:04"}]},
         {"path":"src/a.rs","line":3,"side":"LEFT","resolved":true,"outdated":true,
