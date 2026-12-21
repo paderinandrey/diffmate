@@ -31,9 +31,22 @@ fn unquote(text: &str) -> Option<String> {
     Some(String::from_utf8_lossy(&bytes).into_owned())
 }
 
+pub(super) fn metadata(text: &str) -> String {
+    unquote(text).unwrap_or_else(|| text.to_owned())
+}
+
+pub(super) fn unchanged_path(label: &str) -> Option<String> {
+    let (old, rest) = label.split_at_checked(label.len() / 2)?;
+    let new = rest.strip_prefix(' ')?;
+    let old = metadata(old);
+    let new = metadata(new);
+    let path = old.strip_prefix("a/")?;
+    (new.strip_prefix("b/")? == path).then(|| path.to_owned())
+}
+
 pub(super) fn target(text: &str, prefix: char) -> Option<String> {
     let text = text.strip_suffix('\t').unwrap_or(text);
-    let name = unquote(text).unwrap_or_else(|| text.to_string());
+    let name = metadata(text);
     if name == "/dev/null" {
         return None;
     }
