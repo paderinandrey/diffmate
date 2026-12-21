@@ -39,6 +39,23 @@ impl Store {
         .await
     }
 
+    pub async fn observe_discussion_head(
+        &self,
+        target: TargetId,
+        head: String,
+        started: i64,
+    ) -> Result<bool, Error> {
+        self.call(move |conn| {
+            conn.execute(
+                "UPDATE targets SET head_sha = ?1, head_checked_at = ?2
+                 WHERE id = ?3 AND (head_checked_at IS NULL OR head_checked_at <= ?4)",
+                params![head, now_ms(), target, started],
+            )
+            .map(|count| count == 1)
+        })
+        .await
+    }
+
     pub async fn set_known_head(&self, target: TargetId, head: &str) -> Result<(), Error> {
         let head = head.to_string();
         self.call(move |conn| {

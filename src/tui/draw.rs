@@ -73,6 +73,12 @@ pub(super) fn screen(frame: &mut Frame<'_>, session: &mut Session, running: bool
     if let Some(panel) = &session.panel {
         return panel.screen(frame, area, session);
     }
+    if let Some(menu) = &session.filter_menu
+        && let Some((draft, _)) = session.draft()
+    {
+        menu.draw(frame, area, session.skin, draft, session.threads());
+        return Window::empty();
+    }
     if let Some(draft) = session.displayed_draft().cloned() {
         let focus = session.draft().map_or(0, |(_, i)| i);
         if let Some(view) = session.viewer.as_mut() {
@@ -81,6 +87,19 @@ pub(super) fn screen(frame: &mut Frame<'_>, session: &mut Session, running: bool
     }
     if area.height >= 9 {
         chrome::draw(frame, &mut area, session);
+    }
+    if let Some((draft, _)) = session.draft()
+        && session.filters().active()
+        && area.height > 1
+    {
+        let label = session.filters().summary(draft, session.threads());
+        let bar = format!(" Filters   {label}   0 reset");
+        frame.render_widget(
+            Paragraph::new(bar).style(p.yellow.bold()),
+            Rect { height: 1, ..area },
+        );
+        area.y += 1;
+        area.height -= 1;
     }
     if let Some(report) = session.publication_report() {
         bottom(frame, &mut area, &sanitize(&report.text), p.teal.bold());
@@ -92,15 +111,7 @@ pub(super) fn screen(frame: &mut Frame<'_>, session: &mut Session, running: bool
         return Window::empty();
     }
     if let Some((draft, focus)) = session.draft() {
-        return draft::screen(
-            frame,
-            area,
-            draft,
-            focus,
-            session.scroll(),
-            session.skin,
-            session.flashing(),
-        );
+        return draft::screen(frame, area, draft, focus, session);
     }
     queue::screen(frame, session, area);
     Window::empty()
@@ -111,6 +122,10 @@ fn diff(frame: &mut Frame<'_>, area: &mut Rect, session: &mut Session) -> bool {
     if let Some(draft) = session.displayed_draft().cloned()
         && let Some(view) = session.viewer.as_mut()
     {
+        if view.in_tree() {
+            view.tree_screen(frame, *area, &draft, session.skin);
+            return true;
+        }
         let dual = area.width >= 110 && !(view.active && view.paired);
         if dual || view.active {
             let left = if dual { area.width.min(160) * 2 / 5 } else { 0 };

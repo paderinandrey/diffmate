@@ -20,6 +20,7 @@ use files::put;
 use std::collections::HashSet;
 use std::path::Path;
 
+pub(crate) use discussion::thread_snapshot;
 pub(crate) use files::write_prompt;
 
 pub(crate) const DIFF_TRUNCATED: &str = "diff.patch was truncated; the agent saw only part of it";

@@ -2,11 +2,11 @@ use super::super::{Layout, Viewer};
 use crate::tui::style::Skin;
 use ratatui::{Frame, layout::Rect, widgets::Paragraph};
 impl Viewer {
-    fn thread_status(&self) -> String {
+    pub(in crate::tui::viewer) fn thread_status(&self, respect_hidden: bool) -> String {
         let Some(threads) = &self.threads else {
             return "GitHub threads unavailable".into();
         };
-        if !self.show_threads {
+        if respect_hidden && !self.show_threads {
             return "GitHub threads hidden".into();
         }
         let state = if threads.matched {
@@ -19,9 +19,17 @@ impl Viewer {
         } else {
             ""
         };
-        let n = threads.items.len();
+        let n = if self.filters.github() {
+            threads
+                .items
+                .iter()
+                .filter(|t| self.filters.thread(t))
+                .count()
+        } else {
+            threads.items.len()
+        };
         let noun = if n == 1 { "thread" } else { "threads" };
-        format!("GitHub snapshot  {n} {noun}{state}{more}")
+        format!("{}  {n} {noun}{state}{more}", self.github_label())
     }
 
     pub(super) fn title(&self, frame: &mut Frame<'_>, area: &mut Rect, skin: Skin) {
@@ -55,7 +63,7 @@ impl Viewer {
             area.height -= 1;
         }
         if area.height >= 4 {
-            let status = self.thread_status();
+            let status = self.thread_status(true);
             frame.render_widget(
                 Paragraph::new(status).style(p.muted),
                 Rect { height: 1, ..*area },

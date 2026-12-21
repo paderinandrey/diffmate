@@ -3,6 +3,20 @@ use crate::store::status::DraftView;
 use ratatui::crossterm::event::KeyCode;
 
 impl Viewer {
+    pub(super) fn select(&mut self, cursor: usize) {
+        self.active = true;
+        self.cursor = cursor;
+        self.scroll = 0;
+        self.horizontal = 0;
+        self.max_scroll = 0;
+        if let Some(note) = self.note() {
+            self.collapsed.remove(&note);
+        }
+        if let Some(i) = self.agent() {
+            self.focus = Some(i);
+        }
+    }
+
     pub fn navigate(&mut self, key: KeyCode, draft: &DraftView) -> bool {
         use KeyCode::{Char, Down, End, Enter, Home, Left, PageDown, PageUp, Right, Up};
         let last = self.entries.len() - 1;
@@ -54,7 +68,7 @@ impl Viewer {
         true
     }
 
-    fn note(&self) -> Option<Note> {
+    pub(super) fn note(&self) -> Option<Note> {
         match self.entries[self.cursor] {
             Entry::Inline(note) => Some(note),
             Entry::Detached(i) => Some(Note::Thread(i)),

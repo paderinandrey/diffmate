@@ -11,8 +11,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 mod code;
+mod filters;
+use super::filters::{Filters, Menu};
 mod navigation;
+mod reply;
 mod source;
+mod threads;
 
 enum Screen {
     Queue,
@@ -23,6 +27,9 @@ pub(super) struct Session {
     pub rows: Vec<QueueRow>,
     pub(super) skin: super::style::Skin,
     pub(super) viewer: Option<Box<super::viewer::Viewer>>,
+    pub(super) filter_menu: Option<Menu>,
+    list_filters: Filters,
+    pub(super) action_report: Option<(i64, String)>,
     pub(super) watching: bool,
     pub(super) panel: Option<super::panel::Panel>,
     pub(super) search: Option<super::search::Search>,
@@ -65,11 +72,14 @@ impl Session {
         Ok(Self {
             rows: store.queue_rows().await?,
             viewer: None,
+            filter_menu: None,
+            list_filters: Filters::default(),
             skin: super::style::Skin::new(
                 crate::config::Appearance::default(),
                 &crate::procenv::InheritedEnv::from_pairs(Vec::new()),
             ),
             watching: false,
+            action_report: None,
             panel: None,
             search: None,
             panel_generation: 0,
@@ -292,6 +302,9 @@ impl Session {
             }
             Purpose::Send(Offer::New { .. }) => return Ok(None),
             _ if confirm.highlighted_safe => return Ok(None),
+            Purpose::Thread(offer) => {
+                self.queue_action(store, *offer).await?;
+            }
             Purpose::Cancel(id) => match store.cancel_queued(&id).await? {
                 crate::store::publish::CancelQueued::Started => {
                     self.set_notice("it already started".into());
@@ -408,6 +421,9 @@ impl Session {
     pub fn close_draft(&mut self) {
         self.close_panel();
         self.viewer = None;
+        self.action_report = None;
+        self.filter_menu = None;
+        self.list_filters = Filters::default();
         self.screen = Screen::Queue;
         self.flash = None;
         self.focus = 0;
@@ -438,25 +454,10 @@ impl Session {
         if self.scroll_by(1) {
             return;
         }
-        let Some(last) = self.span().checked_sub(1) else {
-            return;
-        };
-        let on_draft = self.on_draft();
-        let moved = {
-            let cursor = if on_draft {
-                &mut self.focus
-            } else {
-                &mut self.selected
-            };
-            if *cursor < last {
-                *cursor += 1;
-                true
-            } else {
-                false
-            }
-        };
-        if moved && on_draft {
-            self.scroll = 0;
+        if self.on_draft() {
+            self.move_finding(true);
+        } else if self.selected + 1 < self.rows.len() {
+            self.selected += 1;
         }
     }
 
@@ -464,19 +465,10 @@ impl Session {
         if self.scroll_by(-1) {
             return;
         }
-        let on_draft = self.on_draft();
-        let moved = {
-            let cursor = if on_draft {
-                &mut self.focus
-            } else {
-                &mut self.selected
-            };
-            let before = *cursor;
-            *cursor = cursor.saturating_sub(1);
-            *cursor != before
-        };
-        if moved && on_draft {
-            self.scroll = 0;
+        if self.on_draft() {
+            self.move_finding(false);
+        } else {
+            self.selected = self.selected.saturating_sub(1);
         }
     }
 
@@ -519,6 +511,15 @@ impl Session {
     }
 
     pub async fn keep_rest(&mut self, store: &Store) -> Result<(), Error> {
+        if self
+            .draft()
+            .is_some_and(|(draft, _)| self.filters().hides_undecided(draft))
+        {
+            self.set_notice(
+                "Some undecided findings are hidden. Press 0 to reset filters before K.".into(),
+            );
+            return Ok(());
+        }
         let Some(draft_id) = self.draft_id().filter(|_| self.finding_id().is_some()) else {
             return Ok(());
         };
