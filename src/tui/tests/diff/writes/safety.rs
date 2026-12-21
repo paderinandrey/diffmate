@@ -112,7 +112,12 @@ async fn switch_after_identity_check_cannot_change_the_writing_account() {
         .unwrap();
     let fake = r#"#!/bin/sh
 case "$1 $2" in
-  'auth token') printf '%s\n' fixture-account ;;
+  'auth token')
+    case "$*" in
+      'auth token --help') echo '  -h, --hostname string'; echo '  -u, --user string' ;;
+      'auth token --hostname github.com') printf '%s\n' fixture-account ;;
+      *) exit 1 ;;
+    esac ;;
   'api user') : > "$HOME/switched"; printf '%s\n' '{"login":"me"}' ;;
   'api --paginate') printf '%s\n' '[]' ;;
   'api graphql')

@@ -306,9 +306,9 @@ These actions are separate from submitting the draft review.
 
 The runner uses the same credential for all checks and the write. It
 uses a configured environment token or asks the GitHub CLI for the active
-account token with automatic refresh disabled. If the CLI cannot provide
-it, the action stops before sending. Use a current GitHub CLI with
-`gh auth token --no-refresh` support or a configured environment token.
+account token. It checks `gh auth token --help` and disables automatic
+refresh when that option is available. If the CLI cannot provide a
+credential, the action stops before sending.
 
 The runner checks the current account, pending reviews, PR head,
 permission and thread contents before sending. A changed or incomplete

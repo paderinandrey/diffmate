@@ -97,10 +97,37 @@ pub(super) async fn bind(gh: &GhCli) -> Result<GhCli, Error> {
 }
 
 async fn active_token(gh: &GhCli) -> Result<String, Error> {
+    let help = auth_output(gh, &["auth", "token", "--help"]).await?;
+    let mut args = vec!["auth", "token", "--hostname", "github.com"];
+    if String::from_utf8_lossy(&help)
+        .split_ascii_whitespace()
+        .any(|token| token == "--no-refresh" || token.starts_with("--no-refresh["))
+    {
+        args.push("--no-refresh");
+    }
+    let bytes = auth_output(gh, &args).await?;
+    let token = std::str::from_utf8(&bytes)
+        .unwrap_or_default()
+        .trim_end_matches(['\r', '\n']);
+    if token.is_empty() || !token.bytes().all(|b| b.is_ascii_graphic()) {
+        return Err(unavailable());
+    }
+    Ok(token.to_owned())
+}
+
+fn unavailable() -> Error {
+    Error::Command {
+        program: "gh",
+        args: "auth token".into(),
+        detail: "authentication unavailable".into(),
+    }
+}
+
+async fn auth_output(gh: &GhCli, args: &[&str]) -> Result<Vec<u8>, Error> {
     use crate::proc::{Limits, finish};
     use std::process::Stdio;
     let child = gh
-        .command(["auth", "token", "--hostname", "github.com", "--no-refresh"])
+        .command(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -117,21 +144,10 @@ async fn active_token(gh: &GhCli) -> Result<String, Error> {
     ))
     .await
     .map_err(Error::io("read gh authentication"))?;
-    let token = std::str::from_utf8(&result.stdout)
-        .unwrap_or_default()
-        .trim_end_matches(['\r', '\n']);
-    if !result.status.success()
-        || result.stdout_overflow
-        || token.is_empty()
-        || !token.bytes().all(|b| b.is_ascii_graphic())
-    {
-        return Err(Error::Command {
-            program: "gh",
-            args: "auth token".into(),
-            detail: "authentication unavailable".into(),
-        });
+    if !result.status.success() || result.stdout_overflow || result.stdout.is_empty() {
+        return Err(unavailable());
     }
-    Ok(token.to_owned())
+    Ok(result.stdout)
 }
 
 pub(super) async fn send(gh: &GhCli, id: &str, action: &Action) -> Result<(), Error> {
