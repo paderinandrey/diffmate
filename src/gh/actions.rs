@@ -1,0 +1,100 @@
+use super::GhCli;
+use crate::{error::Error, proc::run_tool_with_stdin};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+#[derive(Clone, Default, Deserialize, PartialEq, Eq)]
+#[serde(default, rename_all = "camelCase")]
+pub(crate) struct Access {
+    pub viewer_can_reply: bool,
+    pub viewer_can_resolve: bool,
+    pub viewer_can_unresolve: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub(crate) enum Action {
+    Reply(String),
+    Resolve,
+    Reopen,
+}
+
+impl Action {
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::Reply(_) => "Reply",
+            Self::Resolve => "Resolve",
+            Self::Reopen => "Reopen",
+        }
+    }
+
+    pub fn allowed(&self, resolved: bool, access: &Access) -> bool {
+        match self {
+            Self::Reply(text) => access.viewer_can_reply && !text.trim().is_empty(),
+            Self::Resolve => !resolved && access.viewer_can_resolve,
+            Self::Reopen => resolved && access.viewer_can_unresolve,
+        }
+    }
+
+    fn payload(&self, id: &str) -> Value {
+        let (kind, mutation, selection, input) = match self {
+            Self::Reply(body) => (
+                "AddPullRequestReviewThreadReply",
+                "addPullRequestReviewThreadReply",
+                "comment{id}",
+                json!({"pullRequestReviewThreadId":id,"body":body}),
+            ),
+            Self::Resolve => (
+                "ResolveReviewThread",
+                "resolveReviewThread",
+                "thread{id isResolved}",
+                json!({"threadId":id}),
+            ),
+            Self::Reopen => (
+                "UnresolveReviewThread",
+                "unresolveReviewThread",
+                "thread{id isResolved}",
+                json!({"threadId":id}),
+            ),
+        };
+        let query = format!(
+            "mutation($input:{kind}Input!){{change:{mutation}(input:$input){{{selection}}}}}"
+        );
+        json!({"query":query,"variables":{"input":input}})
+    }
+
+    fn acknowledged(&self, id: &str, data: &Value) -> bool {
+        if data
+            .get("errors")
+            .is_some_and(|v| !v.as_array().is_some_and(Vec::is_empty))
+        {
+            return false;
+        }
+        let change = &data["data"]["change"];
+        match self {
+            Self::Reply(_) => change["comment"]["id"]
+                .as_str()
+                .is_some_and(|v| !v.is_empty()),
+            Self::Resolve | Self::Reopen => {
+                change["thread"]["id"] == id
+                    && change["thread"]["isResolved"] == matches!(self, Self::Resolve)
+            }
+        }
+    }
+}
+
+pub(super) async fn send(gh: &GhCli, id: &str, action: &Action) -> Result<(), Error> {
+    let cmd = gh.command(["api", "graphql", "--input", "-"]);
+    let input = serde_json::to_vec(&action.payload(id))?;
+    let bytes = run_tool_with_stdin("gh", cmd, input).await?;
+    if !action.acknowledged(id, &serde_json::from_slice(&bytes)?) {
+        return Err(Error::Command {
+            program: "gh",
+            args: "api graphql".into(),
+            detail: "thread update was not confirmed".into(),
+        });
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

@@ -60,7 +60,7 @@ pub(super) async fn drive_with<H: Gh, G: Git>(
     else {
         return Ok(());
     };
-    if !needs_runner(store).await? {
+    if !needs_runner(store).await? && !store.thread_work().await? {
         return Ok(());
     }
     let Some(lock) = lock::try_acquire(session.lock_path()).await? else {

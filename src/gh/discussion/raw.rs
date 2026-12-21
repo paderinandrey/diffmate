@@ -37,6 +37,13 @@ fn items<T, U: From<T>>(page: Page<T>, truncated: &mut bool) -> Vec<U> {
 
 pub(super) fn parse(stdout: &[u8]) -> Result<Discussion, Error> {
     let envelope: Envelope = serde_json::from_slice(stdout)?;
+    if !envelope.errors.is_empty() {
+        return Err(Error::Command {
+            program: "gh",
+            args: "api graphql".into(),
+            detail: "GitHub returned an incomplete discussion response".into(),
+        });
+    }
     let pull = envelope.data.repository.and_then(|r| r.pull_request);
     let pull = pull.ok_or_else(|| Error::Command {
         program: "gh",
@@ -49,6 +56,9 @@ pub(super) fn parse(stdout: &[u8]) -> Result<Discussion, Error> {
     let mut threads = Vec::new();
     for raw in items::<_, RawThread>(pull.review_threads, &mut truncated) {
         threads.push(Thread {
+            access: raw.access,
+            incomplete: raw.comments.page_info.has_next_page,
+            id: raw.id,
             side: raw.diff_side,
             resolved: raw.is_resolved,
             outdated: raw.is_outdated,

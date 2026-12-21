@@ -34,6 +34,9 @@ pub(super) struct RawReview {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct RawThread {
+    #[serde(flatten)]
+    pub access: crate::gh::Access,
+    pub id: Option<String>,
     pub diff_side: Option<String>,
     pub is_resolved: bool,
     pub is_outdated: bool,
@@ -64,5 +67,7 @@ pub(super) struct Data {
 
 #[derive(Deserialize)]
 pub(super) struct Envelope {
+    #[serde(default)]
+    pub errors: Vec<serde::de::IgnoredAny>,
     pub data: Data,
 }

@@ -112,7 +112,29 @@ async fn version_six_preserves_older_drafts_without_fabricating_a_patch() {
     assert!(backed_up(&paths, 6));
     assert!(store.patch(1).await.unwrap().is_none());
     assert_eq!(store.displayed_draft(1).await.id, 1);
-    assert_eq!(version(&Connection::open(paths.db()).unwrap()), 7);
+    assert_eq!(
+        version(&Connection::open(paths.db()).unwrap()),
+        crate::store::SCHEMA_VERSION
+    );
+}
+
+#[tokio::test]
+async fn version_seven_is_backed_up_before_creating_the_thread_queue() {
+    let (_tmp, paths) = version_four(DRAFT);
+    let conn = Connection::open(paths.db()).unwrap();
+    for sql in [
+        include_str!("../../migrate_v5.sql"),
+        include_str!("../../migrate_v6.sql"),
+        include_str!("../../migrate_v7.sql"),
+    ] {
+        conn.execute_batch(sql).unwrap();
+    }
+    conn.pragma_update(None, "user_version", 7).unwrap();
+    drop(conn);
+    let store = Store::open(&paths).await.unwrap();
+    assert!(backed_up(&paths, 7));
+    assert!(!store.thread_work().await.unwrap());
+    assert_eq!(store.displayed_draft(1).await.id, 1);
 }
 
 #[tokio::test]

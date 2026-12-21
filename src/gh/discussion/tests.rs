@@ -21,7 +21,7 @@ const GHOST: &str = "{\"author\":null,\"body\":\"Gone.\",\"createdAt\":\"2026-01
 fn comments_threads_and_missing_authors_are_read() {
     let thread_comments = page(COMMENT, false);
     let thread = format!(
-        "null,{{\"isResolved\":true,\"isOutdated\":true,\"path\":\"a.rs\",\"line\":null,\"comments\":{thread_comments}}}"
+        "null,{{\"id\":\"T1\",\"viewerCanReply\":true,\"viewerCanUnresolve\":true,\"isResolved\":true,\"isOutdated\":true,\"path\":\"a.rs\",\"line\":null,\"comments\":{thread_comments}}}"
     );
     let json = response(&format!("{COMMENT},null,{GHOST}"), &thread, false);
 
@@ -35,6 +35,9 @@ fn comments_threads_and_missing_authors_are_read() {
     assert_eq!(authors, ["alice", "ghost"]);
     assert_eq!(discussion.threads.len(), 1);
     let thread = &discussion.threads[0];
+    assert_eq!(thread.id.as_deref(), Some("T1"));
+    assert!(thread.access.viewer_can_reply && thread.access.viewer_can_unresolve);
+    assert!(!thread.access.viewer_can_resolve);
     assert!(thread.resolved && thread.outdated && thread.line.is_none());
     assert_eq!(thread.path.as_deref(), Some("a.rs"));
     assert_eq!(thread.comments[0].body, "Check this.");
@@ -54,4 +57,13 @@ fn a_response_without_a_pull_request_is_an_error() {
 
     assert!(matches!(parse(json.as_bytes()), Err(Error::Command { .. })));
     assert!(matches!(parse(b"not json"), Err(Error::Json(_))));
+}
+#[test]
+fn partial_graphql_response_is_not_a_valid_snapshot() {
+    let mut json: serde_json::Value = serde_json::from_str(&response("", "", false)).unwrap();
+    json["errors"] = serde_json::json!([{"message":"partial"}]);
+    assert!(matches!(
+        parse(json.to_string().as_bytes()),
+        Err(Error::Command { .. })
+    ));
 }

@@ -36,7 +36,7 @@ const LAST_RESULT: &str = "coalesce(
      AND state = 'succeeded' ORDER BY id DESC LIMIT 1),
     (SELECT max(id) FROM runs WHERE target_id = t.id AND state = 'succeeded'))";
 
-fn draft_run() -> String {
+pub(super) fn draft_run() -> String {
     format!(
         "coalesce(
         (SELECT max(id) FROM runs WHERE target_id = t.id AND head_sha = t.head_sha

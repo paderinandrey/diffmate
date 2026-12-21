@@ -12,12 +12,12 @@ const QUERY: &str = concat!(
     "pullRequest(number:$number){headRefOid ",
     "comments(first:100){pageInfo{hasNextPage}nodes{author{login}body createdAt}}",
     "reviews(first:50){pageInfo{hasNextPage}nodes{author{login}state body submittedAt}}",
-    "reviewThreads(first:100){pageInfo{hasNextPage}nodes{isResolved isOutdated path line diffSide ",
+    "reviewThreads(first:100){pageInfo{hasNextPage}nodes{id viewerCanReply viewerCanResolve viewerCanUnresolve isResolved isOutdated path line diffSide ",
     "comments(first:50){pageInfo{hasNextPage}nodes{author{login}body createdAt}}}}",
     "}}}"
 );
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Comment {
     pub author: String,
     pub body: String,
@@ -31,8 +31,13 @@ pub(crate) struct Review {
     pub submitted_at: String,
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Thread {
+    #[serde(skip)]
+    pub access: super::Access,
+    #[serde(default)]
+    pub incomplete: bool,
+    pub id: Option<String>,
     pub side: Option<String>,
     pub resolved: bool,
     pub outdated: bool,

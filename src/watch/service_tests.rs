@@ -1,3 +1,4 @@
+mod discussion;
 mod polling;
 mod remote;
 mod rig;

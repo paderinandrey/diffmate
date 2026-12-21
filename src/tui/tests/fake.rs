@@ -7,6 +7,10 @@ use std::sync::Mutex;
 
 pub(crate) struct Fake {
     heads: Mutex<Vec<String>>,
+    pub(crate) discussion: Mutex<Option<Discussion>>,
+    pub(super) after_update: Mutex<Option<Discussion>>,
+    pub(super) changes: Mutex<Vec<(String, crate::gh::Action)>>,
+    pub(super) stall_update: bool,
     reviews: Mutex<Vec<crate::gh::ListedReview>>,
     seen: Mutex<Vec<ReviewRequest>>,
     pub(super) post_error: Option<&'static str>,
@@ -16,6 +20,10 @@ impl Fake {
     pub(crate) fn new(head: &str) -> Self {
         Self {
             heads: Mutex::new(vec![head.to_string()]),
+            discussion: Mutex::new(None),
+            after_update: Mutex::new(None),
+            changes: Mutex::default(),
+            stall_update: false,
             reviews: Mutex::new(Vec::new()),
             seen: Mutex::new(Vec::new()),
             post_error: None,
@@ -74,7 +82,11 @@ impl Gh for Fake {
         }))
     }
     fn discussion(&self, _: &PrRef) -> std::future::Ready<Result<Discussion, Error>> {
-        unused()
+        self.discussion
+            .lock()
+            .unwrap()
+            .take()
+            .map_or_else(unused, |d| std::future::ready(Ok(d)))
     }
     fn check_runs(&self, _: &PrRef, _: &str) -> std::future::Ready<Result<CheckRuns, Error>> {
         unused()
@@ -93,6 +105,24 @@ impl Gh for Fake {
         _: &PrRef,
     ) -> std::future::Ready<Result<Vec<crate::gh::ListedReview>, Error>> {
         std::future::ready(Ok(self.reviews()))
+    }
+    async fn update_thread(&self, id: &str, action: &crate::gh::Action) -> Result<(), Error> {
+        self.changes
+            .lock()
+            .unwrap()
+            .push((id.to_owned(), action.clone()));
+        if self.stall_update {
+            return std::future::pending().await;
+        }
+        if let Some(detail) = self.post_error {
+            return Err(Error::Command {
+                program: "gh",
+                args: "api graphql".into(),
+                detail: detail.into(),
+            });
+        }
+        *self.discussion.lock().unwrap() = self.after_update.lock().unwrap().take();
+        Ok(())
     }
     fn create_review(
         &self,

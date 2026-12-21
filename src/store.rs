@@ -15,6 +15,7 @@ pub(crate) mod retry;
 pub(crate) mod runs;
 pub(crate) mod status;
 mod targets;
+pub(crate) mod thread_actions;
 
 use crate::error::Error;
 use crate::paths::{Paths, create_private_dir};
