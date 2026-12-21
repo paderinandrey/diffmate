@@ -82,6 +82,58 @@ impl Action {
     }
 }
 
+pub(super) async fn bind(gh: &GhCli) -> Result<GhCli, Error> {
+    let mut env = gh.env.clone();
+    env.push(("GH_HOST".into(), "github.com".into()));
+    if !env
+        .iter()
+        .any(|(key, value)| (key == "GH_TOKEN" || key == "GITHUB_TOKEN") && !value.is_empty())
+    {
+        let token = active_token(gh).await?;
+        env.retain(|(k, _)| k != "GH_TOKEN" && k != "GITHUB_TOKEN");
+        env.push(("GH_TOKEN".into(), token.into()));
+    }
+    Ok(GhCli { env })
+}
+
+async fn active_token(gh: &GhCli) -> Result<String, Error> {
+    use crate::proc::{Limits, finish};
+    use std::process::Stdio;
+    let child = gh
+        .command(["auth", "token", "--hostname", "github.com", "--no-refresh"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(Error::io("start gh auth"))?;
+    let result = Box::pin(finish(
+        child,
+        None,
+        Limits {
+            stdout: 16 * 1024,
+            stderr: 0,
+        },
+    ))
+    .await
+    .map_err(Error::io("read gh authentication"))?;
+    let token = std::str::from_utf8(&result.stdout)
+        .unwrap_or_default()
+        .trim_end_matches(['\r', '\n']);
+    if !result.status.success()
+        || result.stdout_overflow
+        || token.is_empty()
+        || !token.bytes().all(|b| b.is_ascii_graphic())
+    {
+        return Err(Error::Command {
+            program: "gh",
+            args: "auth token".into(),
+            detail: "authentication unavailable".into(),
+        });
+    }
+    Ok(token.to_owned())
+}
+
 pub(super) async fn send(gh: &GhCli, id: &str, action: &Action) -> Result<(), Error> {
     let cmd = gh.command(["api", "graphql", "--input", "-"]);
     let input = serde_json::to_vec(&action.payload(id))?;

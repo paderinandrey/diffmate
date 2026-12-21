@@ -22,7 +22,7 @@ pub(super) fn apply(
     tx: &Transaction,
     seen: &[SeenRequest],
     absent: &[(PrRef, Absent)],
-    now: i64,
+    (read_started, now): (i64, i64),
     debounce: i64,
     pid: u32,
     started: i64,
@@ -35,17 +35,17 @@ pub(super) fn apply(
     };
     for row in seen {
         if let Some(id) = tracking::target_id(tx, &row.pr)? {
-            write::note(tx, id, row.head_sha.as_deref(), when.now)?;
-            arm(tx, id, row.is_draft, row.head_sha.as_deref(), &when)?;
+            let head = write::note(tx, id, row.head_sha.as_deref(), read_started, when.now)?;
+            arm(tx, id, row.is_draft, head.as_deref(), &when)?;
         }
     }
     for (pr, kind) in absent {
         let Some(id) = tracking::target_id(tx, pr)? else {
             continue;
         };
-        write::note(tx, id, observed(kind), when.now)?;
-        if let Absent::Open { is_draft, head_sha } = kind {
-            arm(tx, id, *is_draft, head_sha.as_deref(), &when)?;
+        let head = write::note(tx, id, observed(kind), read_started, when.now)?;
+        if let Absent::Open { is_draft, .. } = kind {
+            arm(tx, id, *is_draft, head.as_deref(), &when)?;
         }
     }
     Ok(())

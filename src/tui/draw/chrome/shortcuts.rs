@@ -17,7 +17,7 @@ pub(super) fn queue(skin: Skin, session: &Session) -> String {
         return " ? help   q quit".into();
     }
     let mut keys = format!(
-        " {} select   Enter draft   / search   o GitHub   n re-run   x discard",
+        " {} select   Enter draft   / search   o GitHub   H history   n re-run   x discard",
         arrows(skin)
     );
     if session
@@ -43,7 +43,7 @@ pub(super) fn draft(session: &Session, draft: &DraftView, focus: usize) -> Strin
         if let Some(resolved) = session.viewer.as_ref().and_then(|v| v.thread_state()) {
             let state = if resolved { "reopen" } else { "resolve" };
             return format!(
-                " R reply   X {state}   Enter fold   t/T threads   G refresh   F filters\n Tab findings   f files   v layout   g threads   ? help"
+                " R reply   X {state}   Enter fold   t/T threads   G refresh   F filters\n Tab findings   H history   f files   v layout   g threads   ? help"
             );
         }
         return " Tab findings   f files   F filters   , . file   v layout   g threads   G refresh   Enter fold   Space context   O editor\n k keep   d drop   e edit   [ ] undecided   { } AI   t/T threads   p preview   ? help".into();
@@ -76,7 +76,7 @@ pub(super) fn draft(session: &Session, draft: &DraftView, focus: usize) -> Strin
             "i include limit   "
         });
     }
-    keys.push_str("p preview   ? help   Esc back");
+    keys.push_str("p preview   H history   ? help   Esc back");
     if !remaining {
         keys.push_str("\n a approve   r request changes   c comment");
     }

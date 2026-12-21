@@ -27,13 +27,74 @@ pub(crate) struct Report {
     pub message: String,
 }
 
+pub(crate) struct Receipt {
+    pub report: Report,
+    pub draft: i64,
+    pub thread: String,
+    pub action: String,
+    pub login: String,
+    pub path: String,
+    pub created: i64,
+}
+
 impl Store {
+    pub async fn thread_history(&self, target: super::TargetId) -> Result<Vec<Receipt>, Error> {
+        self.call(move |db| {
+            let mut query = db.prepare(
+                "SELECT a.id,a.state,a.message,a.draft_id,a.thread_id,
+                    CASE WHEN json_type(a.request,'$.action')='object' THEN 'Reply'
+                         ELSE json_extract(a.request,'$.action') END,
+                    json_extract(a.request,'$.login'),
+                    COALESCE(json_extract(a.request,'$.thread.path'),'no path'),a.created_at
+                 FROM thread_actions a JOIN drafts d ON d.id=a.draft_id
+                 JOIN runs r ON r.id=d.run_id WHERE r.target_id=?1 ORDER BY a.id DESC",
+            )?;
+            query
+                .query_map([target], |r| {
+                    Ok(Receipt {
+                        report: Report {
+                            id: r.get(0)?,
+                            state: r.get(1)?,
+                            message: r.get(2)?,
+                        },
+                        draft: r.get(3)?,
+                        thread: r.get(4)?,
+                        action: r.get(5)?,
+                        login: r.get(6)?,
+                        path: r.get(7)?,
+                        created: r.get(8)?,
+                    })
+                })?
+                .collect()
+        })
+        .await
+    }
+
     pub async fn thread_work(&self) -> Result<bool, Error> {
         self.call(|db| db.query_row("SELECT EXISTS(SELECT 1 FROM thread_actions WHERE state IN ('queued','checking','sending'))",[],|r|r.get(0))).await
     }
 
-    pub async fn thread_report(&self, draft: i64) -> Result<Option<Report>, Error> {
-        self.call(move|db| db.query_row("SELECT id,state,message FROM thread_actions WHERE draft_id=?1 ORDER BY id DESC LIMIT 1",[draft],|r|Ok(Report{id:r.get(0)?,state:r.get(1)?,message:r.get(2)?})).optional()).await
+    pub async fn thread_report(
+        &self,
+        draft: i64,
+        id: Option<i64>,
+    ) -> Result<Option<Report>, Error> {
+        self.call(move |db| {
+            db.query_row(
+                "SELECT id,state,message FROM thread_actions WHERE draft_id=?1
+                AND (?2 IS NULL OR id=?2) ORDER BY id DESC LIMIT 1",
+                params![draft, id],
+                |r| {
+                    Ok(Report {
+                        id: r.get(0)?,
+                        state: r.get(1)?,
+                        message: r.get(2)?,
+                    })
+                },
+            )
+            .optional()
+        })
+        .await
     }
 
     pub async fn change_action(

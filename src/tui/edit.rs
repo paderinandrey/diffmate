@@ -17,6 +17,7 @@ pub enum Edited {
     Finding(String, String, PathBuf),
     Note(String, PathBuf),
     Message(&'static str),
+    RejectedReply(&'static str, PathBuf),
 }
 const FAILED: &str = "the editor could not be started";
 const SHAPE: &str = "the editor file must be a title, a blank line, and a body";
@@ -41,6 +42,7 @@ pub async fn run(editor: Option<&str>, cache: &Path, piece: &Piece, live: bool, 
     let edit = match outcome {
         Err(_) => Edited::Message(FAILED),
         Ok(status) if !status.success() => Edited::Same,
+        Ok(_) if saved.is_none() && matches!(piece, Piece::Reply) => Edited::RejectedReply("Cannot read the reply file.", path.clone()),
         Ok(_) => saved.map_or(Edited::Message(FAILED), |got| changed(piece, &original, &got, &path)),
     };
     if matches!(edit, Edited::Same | Edited::Message(_)) {
@@ -51,7 +53,11 @@ pub async fn run(editor: Option<&str>, cache: &Path, piece: &Piece, live: bool, 
 fn changed(piece: &Piece, original: &[u8], got: &[u8], path: &Path) -> Edited {
     if got == original || got.iter().all(u8::is_ascii_whitespace) { return Edited::Same; }
     let Ok(text) = std::str::from_utf8(got) else {
-        return if matches!(piece, Piece::Note { .. }) { Edited::Same } else { Edited::Message(SHAPE) };
+        return match piece {
+            Piece::Reply => Edited::RejectedReply("Save your reply as UTF-8 text.", path.to_owned()),
+            Piece::Note { .. } => Edited::Same,
+            Piece::Finding(_) => Edited::Message(SHAPE),
+        };
     };
     match (piece, text.split_once("\n\n")) {
         (Piece::Note { .. } | Piece::Reply, _) => Edited::Note(text.to_string(), path.to_path_buf()),

@@ -62,7 +62,7 @@ fn request(gh: &Fake, action: Action) -> Request {
 
 async fn run(store: &Store, gh: &Fake) -> String {
     assert!(crate::publish::serve_next(store, gh, 0).await.unwrap());
-    store.thread_report(1).await.unwrap().unwrap().state
+    store.thread_report(1, None).await.unwrap().unwrap().state
 }
 
 async fn press(

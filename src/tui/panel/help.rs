@@ -49,6 +49,7 @@ impl Panel {
                     "v                   Toggle unified and side by side",
                     "g                   Toggle GitHub threads",
                     "G                   Refresh GitHub threads for this draft",
+                    "H                   Action history for this PR across drafts",
                     "R                   Reply to the selected thread in $EDITOR",
                     "X                   Resolve or reopen the selected thread",
                     "                    Right then Enter to confirm, Esc cancels",
@@ -81,7 +82,7 @@ impl Panel {
             lines.push((p.muted, String::new()));
         }
         Self {
-            preview: false,
+            kind: super::Kind::Help,
             lines,
             offset: 0,
         }

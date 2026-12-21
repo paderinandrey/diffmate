@@ -60,6 +60,12 @@ pub(crate) trait Gh {
         let _ = pr;
         unsupported(self)
     }
+    fn thread_client(&self) -> impl Future<Output = Result<Option<Self>, Error>> + Send
+    where
+        Self: Sized,
+    {
+        unsupported(self)
+    }
     fn update_thread(
         &self,
         id: &str,
@@ -200,6 +206,10 @@ impl Gh for GhCli {
 
     async fn list_my_reviews(&self, pr: &PrRef) -> Result<Vec<ListedReview>, Error> {
         reviews::list_my_reviews(self, pr).await
+    }
+
+    async fn thread_client(&self) -> Result<Option<Self>, Error> {
+        actions::bind(self).await.map(Some)
     }
 
     async fn update_thread(&self, id: &str, action: &Action) -> Result<(), Error> {

@@ -15,6 +15,7 @@ pub(super) async fn once<H: Gh>(
     debounce: Duration,
     process: &ProcessInfo,
 ) -> Result<(), Error> {
+    let started = now_ms();
     let hits = crate::gh::read_with_timeout("search prs", gh.search_review_requested()).await?;
     let known = store.poll_targets().await?;
     let mut absent = missing(gh, &known, &hits).await;
@@ -22,7 +23,7 @@ pub(super) async fn once<H: Gh>(
     absent.extend(later);
     let debounce_ms = i64::try_from(debounce.as_millis()).unwrap_or(i64::MAX);
     store
-        .apply_poll(seen, absent, now_ms(), debounce_ms, process)
+        .apply_poll_since(seen, absent, started, now_ms(), debounce_ms, process)
         .await
 }
 

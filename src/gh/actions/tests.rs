@@ -34,3 +34,35 @@ fn resolve_and_reopen_require_the_expected_thread_and_state() {
         ));
     }
 }
+#[tokio::test]
+async fn explicit_credentials_need_no_active_account_lookup() {
+    for name in ["GH_TOKEN", "GITHUB_TOKEN"] {
+        let env = crate::procenv::InheritedEnv::from_pairs(vec![
+            ("PATH".into(), "/no-gh-here".into()),
+            (name.into(), "fixture".into()),
+        ]);
+        let scoped = bind(&GhCli::new(&env)).await.unwrap();
+        assert!(scoped.env.iter().any(|(k, v)| k == name && v == "fixture"));
+    }
+}
+
+#[tokio::test]
+async fn failed_account_binding_does_not_expose_command_output() {
+    use std::os::unix::fs::PermissionsExt;
+    let tmp = tempfile::tempdir().unwrap();
+    let script = tmp.path().join("gh");
+    tokio::fs::write(
+        &script,
+        "#!/bin/sh\necho fixture-stdout\necho fixture-stderr >&2\nexit 1\n",
+    )
+    .await
+    .unwrap();
+    tokio::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o700))
+        .await
+        .unwrap();
+    let env = crate::procenv::InheritedEnv::from_pairs(vec![("PATH".into(), tmp.path().into())]);
+    let Err(error) = bind(&GhCli::new(&env)).await else {
+        panic!("missing account was accepted")
+    };
+    assert!(!error.to_string().contains("fixture-"));
+}

@@ -52,6 +52,7 @@ impl Store {
         .await
     }
 
+    #[cfg(test)]
     pub async fn apply_poll(
         &self,
         seen: Vec<SeenRequest>,
@@ -60,11 +61,32 @@ impl Store {
         debounce_ms: i64,
         process: &ProcessInfo,
     ) -> Result<(), Error> {
+        self.apply_poll_since(seen, absent, now_ms, now_ms, debounce_ms, process)
+            .await
+    }
+
+    pub async fn apply_poll_since(
+        &self,
+        seen: Vec<SeenRequest>,
+        absent: Vec<(PrRef, Absent)>,
+        read_started: i64,
+        now_ms: i64,
+        debounce_ms: i64,
+        process: &ProcessInfo,
+    ) -> Result<(), Error> {
         let (pid, started) = (process.pid, process.started_at_ms);
         self.call(move |conn| {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
             tracking::apply(&tx, &seen, &absent, now_ms)?;
-            schedule::apply(&tx, &seen, &absent, now_ms, debounce_ms, pid, started)?;
+            schedule::apply(
+                &tx,
+                &seen,
+                &absent,
+                (read_started, now_ms),
+                debounce_ms,
+                pid,
+                started,
+            )?;
             tx.commit()
         })
         .await

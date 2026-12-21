@@ -74,7 +74,7 @@ async fn interrupted_check_is_never_treated_as_a_sent_reply() {
     store.claim_thread_action().await.unwrap().unwrap();
     store.resolve_running(1, 0).await.unwrap();
     assert_eq!(
-        store.thread_report(1).await.unwrap().unwrap().state,
+        store.thread_report(1, None).await.unwrap().unwrap().state,
         "failed"
     );
     assert!(!store.thread_work().await.unwrap());

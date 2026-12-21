@@ -106,6 +106,9 @@ impl Gh for Fake {
     ) -> std::future::Ready<Result<Vec<crate::gh::ListedReview>, Error>> {
         std::future::ready(Ok(self.reviews()))
     }
+    fn thread_client(&self) -> std::future::Ready<Result<Option<Self>, Error>> {
+        std::future::ready(Ok(None))
+    }
     async fn update_thread(&self, id: &str, action: &crate::gh::Action) -> Result<(), Error> {
         self.changes
             .lock()

@@ -120,19 +120,25 @@ async fn version_six_preserves_older_drafts_without_fabricating_a_patch() {
 
 #[tokio::test]
 async fn version_seven_is_backed_up_before_creating_the_thread_queue() {
-    let (_tmp, paths) = version_four(DRAFT);
-    let conn = Connection::open(paths.db()).unwrap();
-    for sql in [
-        include_str!("../../migrate_v5.sql"),
-        include_str!("../../migrate_v6.sql"),
-        include_str!("../../migrate_v7.sql"),
-    ] {
-        conn.execute_batch(sql).unwrap();
-    }
-    conn.pragma_update(None, "user_version", 7).unwrap();
-    drop(conn);
+    let (_tmp, paths) = tokio::task::spawn_blocking(|| {
+        let (tmp, paths) = version_four(DRAFT);
+        let conn = Connection::open(paths.db()).unwrap();
+        for sql in [
+            include_str!("../../migrate_v5.sql"),
+            include_str!("../../migrate_v6.sql"),
+            include_str!("../../migrate_v7.sql"),
+        ] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.pragma_update(None, "user_version", 7).unwrap();
+        (tmp, paths)
+    })
+    .await
+    .unwrap();
     let store = Store::open(&paths).await.unwrap();
-    assert!(backed_up(&paths, 7));
+    tokio::task::spawn_blocking(move || assert!(backed_up(&paths, 7)))
+        .await
+        .unwrap();
     assert!(!store.thread_work().await.unwrap());
     assert_eq!(store.displayed_draft(1).await.id, 1);
 }

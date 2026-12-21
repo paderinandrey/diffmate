@@ -246,6 +246,7 @@ and submission cover the whole draft. If a filter hides undecided findings,
 | `v` | Toggle unified and side-by-side views. Below 76 columns the diff stays unified. |
 | `g` | Hide or show GitHub threads |
 | `G` | Refresh GitHub discussions for the open draft |
+| `H` | View thread action history for this PR, including earlier drafts |
 | `R` | Write a reply to the selected GitHub thread in `$EDITOR` |
 | `X` | Preview Resolve for an open thread or Reopen for a resolved thread |
 | Space | Toggle up to 30 lines of surrounding context |
@@ -290,7 +291,9 @@ then `t`. If a saved thread has no GitHub ID, press `G` first.
 
 Press uppercase `R` to compose a reply in a blocking `$EDITOR`. Save
 and exit to preview the text. A blank reply cancels. Replies must be
-plain UTF-8 text of at most 64 KiB. Uppercase `X` opens a confirmation
+plain UTF-8 text of at most 64 KiB. If validation fails, diffmate keeps
+the private editor file and displays its path so you can recover the text.
+Uppercase `X` opens a confirmation
 for the status change shown in the shortcut bar. Lowercase `x` still
 opens the separate discard prompt from the draft list.
 
@@ -299,6 +302,12 @@ Page Up, Page Down, Home or End to scroll long previews. Cancel is
 selected initially. Press Right and then Enter to confirm. Esc cancels.
 These actions are separate from submitting the draft review.
 
+The runner uses the same credential for all checks and the write. It
+uses a configured environment token or asks the GitHub CLI for the active
+account token with automatic refresh disabled. If the CLI cannot provide
+it, the action stops before sending. Use a current GitHub CLI with
+`gh auth token --no-refresh` support or a configured environment token.
+
 The runner checks the current account, pending reviews, PR head,
 permission and thread contents before sending. A changed or incomplete
 thread blocks the write. Use `G` to check the latest state. A confirmed
@@ -306,6 +315,11 @@ action is stored in SQLite with the reply and selected discussion. It
 can run after the TUI closes. Only one action can be pending for a given
 draft or thread. The TUI reloads discussions when it sees the action
 succeed. A failed refresh does not undo a successful write.
+
+Press `H` from the queue, draft or diff to see this PR’s action history,
+newest first. Each result includes its action number, draft, account,
+path and GitHub thread ID. The list includes earlier drafts and omits
+reply text. Esc returns to the previous screen.
 
 An interrupted or unconfirmed write is never retried automatically.
 Check the thread on GitHub before deciding whether to try again. The

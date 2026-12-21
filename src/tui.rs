@@ -240,6 +240,7 @@ async fn apply<H: crate::gh::Gh, G: crate::git::Git>(
             session.ask_discard();
             Ok(false)
         }
+        keys::Command::History => thread_history(session, store).await,
         keys::Command::OpenPr => {
             session.open_pull().await?;
             Ok(false)
@@ -280,6 +281,19 @@ async fn apply<H: crate::gh::Gh, G: crate::git::Git>(
         }
         keys::Command::Ignored => Ok(false),
     }
+}
+
+async fn thread_history(session: &mut Session, store: &Store) -> Result<bool, Error> {
+    if let Some(row) = session.rows.get(session.selected) {
+        let receipts = store.thread_history(row.target_id).await?;
+        session.panel = Some(panel::Panel::history(
+            session.skin,
+            row.label.clone(),
+            receipts,
+        ));
+        session.panel_generation += 1;
+    }
+    Ok(false)
 }
 
 async fn source_key<H, G: crate::git::Git>(
