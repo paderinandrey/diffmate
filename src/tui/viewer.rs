@@ -11,7 +11,6 @@ mod render;
 pub(super) mod source;
 #[cfg(test)]
 mod tests;
-mod thread;
 mod tree;
 
 use crate::error::Error;
