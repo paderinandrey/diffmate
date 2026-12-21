@@ -13,7 +13,7 @@
 ## Phases
 
 - [x] Phase 11 — [Grok output compatibility](phases/11-grok-compatibility/11-01-SUMMARY.md), verified against a synthetic example after the [v1.2 merge](https://github.com/paderinandrey/diffmate/pull/20).
-- [ ] Phase 12 — [Codex and reviewer selection](phases/12-reviewer-routing/12-01-PLAN.md), planned next. Establish the permission and authorship policy before enabling automatic selection.
+- [x] Phase 12 — [Codex and reviewer selection](phases/12-reviewer-routing/12-01-SUMMARY.md), verified with local fixtures. Codex requires explicit repository permission and a model.
 
 - [x] Phase 7 — [File tree and comment navigation](phases/07-review-navigation/07-01-SUMMARY.md), verified locally.
 - [x] Phase 8 — [Refresh GitHub discussions](phases/08-discussion-refresh/08-01-SUMMARY.md) without a new agent run, verified locally.

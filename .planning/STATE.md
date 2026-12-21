@@ -3,25 +3,25 @@ gsd_state_version: "1.0"
 milestone: v1.2
 milestone_name: Files and discussions
 status: Awaiting review
-stopped_at: Phase 11 verified and installed
-last_updated: "2026-12-21T19:17:30Z"
-last_activity: 2026-12-21
-last_activity_desc: Verified the Cursor output contract and enabled it for new watch jobs
-state_head: 7b00b29c4ef417a2d12a37dc380664d7b27451d4
+stopped_at: Phase 12 verified locally
+last_updated: "2026-12-21T20:05:57Z"
+last_activity: 2026-12-22
+last_activity_desc: Verified optional Codex routing locally with synthetic data
+state_head: c9b59d46b199b7720f642faeabcd79f0471fe125
 progress:
-  total_phases: 5
-  completed_phases: 5
-  total_plans: 5
-  completed_plans: 5
+  total_phases: 6
+  completed_phases: 6
+  total_plans: 6
+  completed_plans: 6
   percent: 100
-current_phase: 11
+current_phase: 12
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-21)
+See: .planning/PROJECT.md (updated 2026-12-22)
 
 **Core value:** Every PR where my review is directly requested gets an honest, ready-to-read draft without manual steps, and nothing reaches GitHub under my name until I act.
 **Current focus:** v1.2 Files and discussions.
@@ -29,15 +29,15 @@ See: .planning/PROJECT.md (updated 2026-12-21)
 
 ## Current Position
 
-Phase: 11, Grok output compatibility
-Plan: [11-01](phases/11-grok-compatibility/11-01-PLAN.md)
-Status: [Cursor mode verified](phases/11-grok-compatibility/11-01-SUMMARY.md). Reviewer selection is planned next.
-Last activity: 2026-12-21
+Phase: 12, Codex and reviewer selection
+Plan: [12-01](phases/12-reviewer-routing/12-01-PLAN.md)
+Status: [Verified locally](phases/12-reviewer-routing/12-01-SUMMARY.md). Deployment pending.
+Last activity: 2026-12-22
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 49
+- Total plans completed: 50
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -56,6 +56,7 @@ Last activity: 2026-12-21
 | 09 | 1 | - | - |
 | 10 | 1 | - | - |
 | 11 | 1 | - | - |
+| 12 | 1 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -191,10 +192,10 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-21T19:17:30Z
-Stopped at: Phase 11 verified and installed
-Resume file: .planning/phases/12-reviewer-routing/12-01-PLAN.md
+Last session: 2026-12-21T20:05:57Z
+Stopped at: Phase 12 verified locally
+Resume file: .planning/phases/12-reviewer-routing/12-01-SUMMARY.md
 
 ## Operator Next Steps
 
-- Decide attribution signals and repository permissions for the planned Codex adapter and automatic routing.
+- Keep the installed watcher on Grok until the owner selects a model and repositories for Codex.

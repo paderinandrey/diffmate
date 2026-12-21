@@ -15,7 +15,7 @@ Every PR where my review is directly requested gets an honest, ready-to-read dra
 **`SPEC.md` (repo root) is the source of truth. If SPEC.md and anything in `.planning/` differ, SPEC.md wins.** That covers this file, REQUIREMENTS.md, ROADMAP.md, STATE.md, and the digests under `.planning/intel/`.
 
 - `SPEC.md`: the design, states, required properties, delivery slices, and stack (ingest precedence 0).
-- `prompts/review.md`: the review agent's system prompt, passed to the Grok CLI (ingest precedence 1). Its finding-writing rules are agent behavior, not project requirements.
+- `prompts/review.md`: the review rules, passed to Grok and adapted for the Codex context (ingest precedence 1). Its finding-writing rules are agent behavior, not project requirements.
 - `schemas/review.schema.json`: the review output schema that SPEC.md designates (JSON Schema draft 2020-12).
 - `.planning/intel/`: a derived digest of the above. Use it as an index, never as an override.
 - The job x publication transitions table lives only in SPEC.md ("Transitions"). Planning artifacts reference it and never copy it.
@@ -37,17 +37,17 @@ Every PR where my review is directly requested gets an honest, ready-to-read dra
 
 ### Active
 
-[Grok output compatibility](phases/11-grok-compatibility/11-01-SUMMARY.md) adds strict local validation for Cursor-managed inference.
+[Codex and reviewer selection](phases/12-reviewer-routing/12-01-SUMMARY.md) supports manual overrides and opt-in routing.
 
 ## Current State
 
 Phase 6 passed [local verification](phases/06-interactive-review/06-01-SUMMARY.md) on 2026-12-20. [PR #19](https://github.com/paderinandrey/diffmate/pull/19) merged on 2026-12-21. [PR #20](https://github.com/paderinandrey/diffmate/pull/20) merged on 2026-12-21 and the v1.2 build was installed.
 
-v1.0 SPEC shipped on 2026-11-14. Five phases, 43 plans. The review agent is the grok CLI. Archive: `.planning/milestones/v1.0-ROADMAP.md` and `.planning/milestones/v1.0-REQUIREMENTS.md`. The crate version in `Cargo.toml` stays `0.1.0`.
+v1.0 SPEC shipped on 2026-11-14. Five phases, 43 plans. The review agent is the grok CLI. Archive: `.planning/milestones/v1.0-ROADMAP.md` and `.planning/milestones/v1.0-REQUIREMENTS.md`. [PR #21](https://github.com/paderinandrey/diffmate/pull/21) added Cursor compatibility. The crate version in `Cargo.toml` stays `0.1.0`.
 
 ## Next Milestone Goals
 
-[Codex and reviewer selection](phases/12-reviewer-routing/12-01-PLAN.md) is next, followed by large reviews and comparisons across runs.
+The [roadmap](ROADMAP.md) continues with large reviews and comparisons across runs.
 
 ### Out of Scope
 
