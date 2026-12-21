@@ -1,5 +1,6 @@
 use crate::error::Error;
 use jsonschema::Validator;
+use jsonschema::error::ValidationErrorKind;
 use serde_json::Value;
 
 #[cfg(test)]
@@ -40,5 +41,15 @@ impl Schemas {
         } else {
             Err(errors.join("; "))
         }
+    }
+
+    pub fn check_redacted(&self, value: &Value) -> Result<(), String> {
+        self.validator.validate(value).map_err(|error| {
+            let path = error.schema_path();
+            match error.kind() {
+                ValidationErrorKind::Required { property } => format!("{path}, missing {property}"),
+                _ => path.to_string(),
+            }
+        })
     }
 }

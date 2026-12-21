@@ -80,13 +80,23 @@ fn structured(
                 .get("result")
                 .and_then(Value::as_str)
                 .ok_or("Cursor result must be a JSON string")?;
-            let value: Value = serde_json::from_str(text)
-                .map_err(|_| "Cursor result must contain exactly one JSON document")?;
+            let value: Value = serde_json::from_str(text).map_err(|error| {
+                format!(
+                    "Invalid Cursor JSON at line {}, column {} (expected one document)",
+                    error.line(),
+                    error.column()
+                )
+            })?;
             schemas
-                .check(&value)
-                .map_err(|_| "Cursor result violates the review schema")?;
-            let output: ReviewOutput = serde_json::from_str(text)
-                .map_err(|_| "Cursor result contains duplicate or invalid fields")?;
+                .check_redacted(&value)
+                .map_err(|path| format!("Cursor result violates the review schema at {path}"))?;
+            let output: ReviewOutput = serde_json::from_str(text).map_err(|error| {
+                format!(
+                    "Cursor result contains duplicate or invalid fields at line {}, column {}",
+                    error.line(),
+                    error.column()
+                )
+            })?;
             (output, value)
         }
     };

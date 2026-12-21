@@ -83,6 +83,28 @@ fn rejects_prose_multiple_documents_and_schema_violations() {
     }
 }
 
+#[test]
+fn cursor_errors_locate_problems_without_echoing_model_content() {
+    let clean = output("no_findings", &[]);
+    let mut missing = clean.clone();
+    missing.as_object_mut().unwrap().remove("limitation");
+    let duplicate = clean
+        .to_string()
+        .replacen('{', "{\"limitation\":\"private\",", 1);
+    let mut extra = clean.clone();
+    extra["private"] = json!(true);
+    for (text, cause) in [
+        (format!("{clean}\nprivate"), "line 2, column"),
+        (duplicate, "line 1, column"),
+        (missing.to_string(), "missing \"limitation\""),
+        (extra.to_string(), "/additionalProperties"),
+    ] {
+        let (_, detail, _) = failure(cursor(&result(&text).to_string(), 0));
+        assert!(detail.message.contains(cause), "{}", detail.message);
+        assert!(!detail.message.contains("private"));
+    }
+}
+
 proptest::proptest! {
     #[test]
     fn text_outside_the_document_is_never_accepted(extra in "[a-zA-Z]{1,16}") {

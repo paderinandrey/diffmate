@@ -4,7 +4,6 @@ use crate::config::GrokOutput;
 use crate::proc::Limits;
 use crate::procenv::InheritedEnv;
 use std::ffi::OsStr;
-use std::time::Duration;
 
 #[tokio::test]
 #[ignore = "one model request with synthetic code; needs an authorized Cursor account"]
@@ -32,7 +31,7 @@ Return a single JSON object describing the indexing bug with this shape. Replace
             .iter()
             .any(|a| a == "--json-schema" || a.to_string_lossy().contains("$defs"))
     );
-    let run = supervisor::capture(
+    let captured = supervisor::capture(
         OsStr::new("grok"),
         &args,
         cli.env_vars(),
@@ -42,12 +41,10 @@ Return a single JSON object describing the indexing bug with this shape. Replace
             stdout: 8 << 20,
             stderr: 64 << 10,
         },
-    );
-    let captured = tokio::time::timeout(Duration::from_secs(120), run)
-        .await
-        .unwrap()
-        .unwrap()
-        .unwrap();
+    )
+    .await
+    .unwrap()
+    .unwrap();
     match classify_for(&captured, &cli.schemas, cli.output) {
         AgentOutcome::Succeeded { output, .. } => {
             assert_eq!(output.findings.len(), 1);
@@ -74,7 +71,10 @@ Return a single JSON object describing the indexing bug with this shape. Replace
                 text.is_some(),
                 text.is_some_and(|s| s.trim().starts_with("```")),
                 text.is_some_and(|s| serde_json::from_str::<serde_json::Value>(s).is_ok()),
-                detail.api_error_status
+                detail
+                    .api_error_status
+                    .as_ref()
+                    .and_then(serde_json::Value::as_u64)
             );
         }
         AgentOutcome::Cancelled { .. } => panic!("cancelled"),

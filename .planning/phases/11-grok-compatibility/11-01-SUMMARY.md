@@ -14,9 +14,10 @@ The live test harness now compiles without enabling environment-controlled crash
 
 ## Verification
 
-- All 724 automated tests passed in both runs. Line coverage reached 91.42%. Checks included automatic watch delivery through a fake agent, CLI argument checks, malformed and ambiguous JSON, native isolation and doctor diagnostics.
+- All 725 automated tests passed under coverage. Line coverage reached 91.43%. Checks included automatic watch delivery through a fake agent, CLI argument checks, malformed and ambiguous JSON, native isolation and doctor diagnostics.
 - The owner authorized one model request using synthetic Python code in an empty directory with all file tools disabled. Grok returned a schema-valid finding for the expected file and line. No PR or repository contents were used.
-- The installed CLI help check passed separately. The remaining live tests were excluded.
+- The installed CLI help check passed separately. The remaining live tests were excluded. After review, nextest took over the live test's timeout. The model request was not repeated.
+- A regression test confirmed that JSON locations and schema errors identify the problem without quoting the model's response.
 - The release build was installed with the owner's approval for new watch jobs. The existing runner resumed in Cursor mode and doctor confirmed the lock. The queue was empty before and after the restart. No prior review was resubmitted.
 - Build, lint, documentation links, dependency age and cargo-deny checks passed. The existing duplicate and yanked transitive dependency warnings remain.
 
