@@ -9,11 +9,13 @@ pub(super) struct FakeGh {
     pub state: &'static str,
     pub draft: bool,
     pub head: &'static str,
+    pub stall: Option<&'static str>,
 }
 
 impl Default for FakeGh {
     fn default() -> Self {
         Self {
+            stall: None,
             state: "OPEN",
             draft: false,
             head: "new-head",
@@ -23,8 +25,11 @@ impl Default for FakeGh {
 
 #[allow(refining_impl_trait)]
 impl Gh for FakeGh {
-    fn pr_view(&self, pr: &PrRef) -> Done<PrMeta> {
-        ready(Ok(PrMeta {
+    async fn pr_view(&self, pr: &PrRef) -> Result<PrMeta, Error> {
+        if self.stall == Some("pr view") {
+            return std::future::pending().await;
+        }
+        Ok(PrMeta {
             number: pr.number,
             url: pr.web_url(),
             title: "changed".into(),
@@ -37,10 +42,13 @@ impl Gh for FakeGh {
             is_cross_repository: false,
             state: self.state.into(),
             is_draft: self.draft,
-        }))
+        })
     }
-    fn current_login(&self) -> Done<String> {
-        ready(Ok("owner".into()))
+    async fn current_login(&self) -> Result<String, Error> {
+        if self.stall == Some("api user") {
+            return std::future::pending().await;
+        }
+        Ok("owner".into())
     }
     fn discussion(&self, _: &PrRef) -> Done<Discussion> {
         unreachable!()

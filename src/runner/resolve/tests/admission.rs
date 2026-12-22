@@ -9,7 +9,7 @@ async fn attempt(gh: FakeGh) -> (ReviewResult, Store, FakeGit, tempfile::TempDir
     attempt_with(gh, None, false).await
 }
 
-async fn attempt_with(
+pub(super) async fn attempt_with(
     gh: FakeGh,
     author: Option<&str>,
     allowed: bool,

@@ -132,6 +132,30 @@ PR lookups, reconciliation, and comment sync. A search timeout leaves
 tracking unchanged. A sync timeout schedules another attempt, and a
 reconciliation timeout leaves the publication outcome unknown.
 
+### Automatic retries before review
+
+If the automatic runner times out while reading a PR (`gh pr view`) or
+checking its GitHub login (`gh api user`), it schedules another attempt
+on the same job. Recognized network failures, HTTP 408, 429 and 5xx
+responses follow the same rule. A failed lookup starts no model call
+and leaves the runner free for other jobs.
+
+By default, the first retry waits one minute and the second waits five
+minutes. Further retries, if enabled, wait five minutes each. Set
+`max_retries = 0` at the top of the configuration to disable retries.
+This setting also controls existing automatic run retries. The attempts
+share one budget per head, even across restarts.
+
+Each attempt checks eligibility again. A new head gets its own debounce
+and budget. A discarded or closed PR stops, and a draft waits until ready.
+Activity Log shows the failed operation and the next retry time. The
+runner sends a failure notification only when it gives up.
+
+Manual jobs and authorization errors keep their existing behavior.
+A poll failure is checked on the next poll and uses no job retries.
+The change adds no retries to GitHub writes and never resubmits old
+failed jobs.
+
 ## Grok output
 
 The default `grok_output = "native"` passes `--json-schema` to Grok and

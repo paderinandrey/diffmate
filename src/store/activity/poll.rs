@@ -32,8 +32,13 @@ pub(crate) fn request(
 
 fn reason(error: &Error) -> &'static str {
     match error {
-        Error::Command { detail, .. } if detail.starts_with("timed out") => {
-            "GitHub search timed out"
+        Error::Command { args, detail, .. } if detail.starts_with("timed out") => {
+            match args.as_str() {
+                "pr view" => "GitHub PR lookup timed out",
+                "api user" => "GitHub account lookup timed out",
+                "own PR search" => "GitHub own PR search timed out",
+                _ => "GitHub search timed out",
+            }
         }
         Error::Command { detail, .. }
             if detail.contains("401") || detail.contains("not logged") =>

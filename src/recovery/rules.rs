@@ -53,7 +53,7 @@ pub(crate) fn after_failure(
         }
         if matches!(
             failure,
-            Failure::Crash | Failure::Timeout | Failure::TransientAgent
+            Failure::Crash | Failure::Timeout | Failure::TransientAgent | Failure::TransientRead(_)
         ) {
             let max = max_retries.unwrap_or(config_max);
             budget = Some(max);

@@ -17,6 +17,7 @@ pub(super) fn print(line: &str) {
 
 pub(super) fn outcome(result: &ReviewResult) -> String {
     match result {
+        ReviewResult::ReadRetry { message } => message.clone(),
         ReviewResult::Deferred => "deferred".into(),
         ReviewResult::JobCancelled { reason } => format!("cancelled: {reason}"),
         ReviewResult::Succeeded {

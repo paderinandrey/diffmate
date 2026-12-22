@@ -1,4 +1,5 @@
 use crate::error::Error;
+pub(super) use crate::gh::transient::status_token;
 use serde::Deserialize;
 
 pub(super) struct Notes {
@@ -89,22 +90,6 @@ pub(super) fn failed_check(check: &str, error: &Error) -> String {
         return format!("{check} failed (HTTP {code})");
     }
     format!("{check} failed")
-}
-
-pub(super) fn status_token(detail: &str) -> Option<u16> {
-    let mut rest = detail;
-    while let Some(at) = rest.find("HTTP ") {
-        rest = &rest[at + "HTTP ".len()..];
-        let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
-        if digits == 3
-            && let Some(token) = rest.get(..digits)
-            && let Ok(code) = token.parse::<u16>()
-            && (100..600).contains(&code)
-        {
-            return Some(code);
-        }
-    }
-    None
 }
 
 fn line_err(_: std::num::TryFromIntError) -> Error {

@@ -13,6 +13,18 @@ fn retry() -> RetryView {
 }
 
 #[test]
+fn automatic_reads_show_retries_before_any_agent_run() {
+    let mut job = retry();
+    job.has_failed_run = false;
+    assert_eq!(
+        budget::describe(&job, 10_000).as_deref(),
+        Some("retry 1 of 2 in 4m")
+    );
+    job.retry_count = 0;
+    assert!(budget::describe(&job, 10_000).is_none());
+}
+
+#[test]
 fn queued_failures_show_retry_count_and_remaining_delay() {
     let mut job = retry();
     assert_eq!(

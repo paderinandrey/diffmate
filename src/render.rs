@@ -18,6 +18,7 @@ pub(crate) fn review(
 ) -> io::Result<()> {
     let label = pr.label();
     match result {
+        ReviewResult::ReadRetry { message } => writeln!(err, "{label}: {}", sanitize(message)),
         ReviewResult::Deferred => writeln!(err, "{label}: automatic review deferred"),
         ReviewResult::JobCancelled { reason } => {
             writeln!(err, "{label}: job cancelled: {}", sanitize(reason))

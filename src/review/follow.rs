@@ -5,6 +5,7 @@ pub(super) fn again(result: &ReviewResult, externally_cancelled: bool) -> bool {
         && matches!(
             result,
             ReviewResult::Deferred
+                | ReviewResult::ReadRetry { .. }
                 | ReviewResult::RunFailed {
                     job_end: JobEnd::Requeued { .. },
                     ..

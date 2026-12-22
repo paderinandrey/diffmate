@@ -7,6 +7,7 @@ pub(crate) enum Failure {
     UserCancel,
     Crash,
     TransientAgent,
+    TransientRead(crate::gh::transient::ReadFailure),
     Terminal(FailureKind),
 }
 
@@ -27,6 +28,7 @@ impl Failure {
             Self::UserCancel => "interrupted: user_cancel",
             Self::Crash => "interrupted: crash",
             Self::TransientAgent => "agent_error",
+            Self::TransientRead(read) => read.message,
             Self::Terminal(kind) => kind.as_str(),
         }
     }

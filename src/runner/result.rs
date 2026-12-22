@@ -15,6 +15,9 @@ pub(crate) enum Follow {
 
 pub(crate) enum ReviewResult {
     Deferred,
+    ReadRetry {
+        message: String,
+    },
     JobCancelled {
         reason: String,
     },

@@ -3,6 +3,7 @@ mod edges;
 mod fixture;
 mod persistence;
 mod persistence_run;
+mod read_retry;
 
 use super::fakes::{FakeAgent, FakeGh, FakeGit};
 use crate::agent::FailureKind;

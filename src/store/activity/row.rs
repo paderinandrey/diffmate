@@ -31,6 +31,12 @@ fn details(row: &Row<'_>) -> Result<(Kind, String)> {
     let time = |at| crate::watch::utc(at).replace('T', " ");
     let at = row.get::<_, Option<i64>>("due")?.map(time);
     let kind: String = row.get("kind")?;
+    if let Some(read) = crate::gh::transient::ReadFailure::from_code(&kind) {
+        return Ok(match at {
+            Some(due) => (Kind::Retry, format!("{}, retry at {due}", read.message)),
+            None => (Kind::Failed, read.message.into()),
+        });
+    }
     Ok(match kind.as_str() {
         "own" => (Kind::Own, "Own pull request".into()),
         "own_draft" => (Kind::Own, "Own draft, waiting for ready".into()),
