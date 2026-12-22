@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.2
 milestone_name: Files and discussions
 status: Awaiting review
-stopped_at: Phase 12.2 verified locally
-last_updated: "2026-12-22T15:33:14Z"
+stopped_at: Phase 12.3 verified locally
+last_updated: "2026-12-22T18:39:10Z"
 last_activity: 2026-12-22
-last_activity_desc: Verified own PR discovery and restored a merged PR diff without a model call
-state_head: 99189a7f0e97891a1c4b822029f181ba76d7b77d
+last_activity_desc: Verified automatic recovery from transient GitHub reads
+state_head: 1a5a6060098747a48ca330b39291c606bcc3ff39
 progress:
-  total_phases: 8
-  completed_phases: 8
-  total_plans: 8
-  completed_plans: 8
+  total_phases: 9
+  completed_phases: 9
+  total_plans: 9
+  completed_plans: 9
   percent: 100
-current_phase: "12.2"
+current_phase: "12.3"
 ---
 
 # Project State
@@ -24,20 +24,20 @@ current_phase: "12.2"
 See: .planning/PROJECT.md (updated 2026-12-22)
 
 **Core value:** Every PR where my review is directly requested gets an honest, ready-to-read draft without manual steps, and nothing reaches GitHub under my name until I act.
-**Current focus:** [Own and merged PRs](phases/12.2-own-and-merged-reviews/12.2-01-SUMMARY.md).
+**Current focus:** [GitHub read retries](phases/12.3-github-read-retries/12.3-01-SUMMARY.md).
 **Source of truth:** SPEC.md wins over every file under .planning/
 
 ## Current Position
 
-Phase: 12.2, Own and merged pull requests
-Plan: [12.2-01](phases/12.2-own-and-merged-reviews/12.2-01-PLAN.md)
-Status: [Verified locally](phases/12.2-own-and-merged-reviews/12.2-01-SUMMARY.md).
+Phase: 12.3, GitHub read retries
+Plan: [12.3-01](phases/12.3-github-read-retries/12.3-01-PLAN.md)
+Status: [Verified locally](phases/12.3-github-read-retries/12.3-01-SUMMARY.md).
 Last activity: 2026-12-22
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 52
+- Total plans completed: 53
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -59,6 +59,7 @@ Last activity: 2026-12-22
 | 12 | 1 | - | - |
 | 12.1 | 1 | - | - |
 | 12.2 | 1 | - | - |
+| 12.3 | 1 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -194,9 +195,9 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-22T15:33:14Z
-Stopped at: Phase 12.2 verified locally
-Resume file: .planning/phases/12.2-own-and-merged-reviews/12.2-01-SUMMARY.md
+Last session: 2026-12-22T18:39:10Z
+Stopped at: Phase 12.3 verified locally
+Resume file: .planning/phases/12.3-github-read-retries/12.3-01-SUMMARY.md
 
 ## Operator Next Steps
 
