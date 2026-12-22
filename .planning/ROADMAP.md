@@ -1,5 +1,16 @@
 # Roadmap: diffmate
 
+## Activity Log
+
+Before v1.3, add a read-only TUI screen that follows `watch` events without requiring a second terminal.
+
+- Show the last successful GitHub poll and any later polling error so an empty queue is distinguishable from a failed check.
+- Follow each direct review request from detection through the queue to the start of the review. Show timestamps, repository, PR number, reviewer and selection reason when available.
+- Show the finding count when a draft is ready. On failure, show the reason and the next retry time if one is scheduled.
+- Refresh automatically. Opening the log must never start a review or publish to GitHub.
+
+Decide how to open the screen, where events come from and how long to keep them before implementation.
+
 ## Milestones
 
 - **v1.2 Files and discussions** — [Phase 7](phases/07-review-navigation/07-01-PLAN.md) starts with the changed-file tree and comment navigation.
