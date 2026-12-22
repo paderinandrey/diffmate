@@ -5,6 +5,8 @@ use crate::recovery::rules::{JobNext, RetryState};
 use rusqlite::{Transaction, params};
 
 mod queue;
+mod read;
+pub(crate) use read::ReadOutcome;
 mod revision;
 #[cfg(test)]
 mod tests;
@@ -62,22 +64,7 @@ pub(super) fn apply_job_next(
 
 impl Store {
     pub async fn job_retry_state(&self, job: JobId) -> Result<(JobOrigin, RetryState), Error> {
-        self.call(move |conn| {
-            conn.query_row(
-                "SELECT origin, retry_count, max_retries FROM jobs WHERE id = ?1",
-                [job],
-                |row| {
-                    Ok((
-                        JobOrigin::parse(&row.get::<_, String>(0)?)?,
-                        RetryState {
-                            retry_count: row.get(1)?,
-                            max_retries: row.get(2)?,
-                        },
-                    ))
-                },
-            )
-        })
-        .await
+        self.call(move |conn| read::state(conn, job)).await
     }
 
     pub async fn resolve_job(&self, job: JobId, next: JobNext) -> Result<JobNext, Error> {

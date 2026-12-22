@@ -37,7 +37,7 @@ Every PR where my review is directly requested gets an honest, ready-to-read dra
 
 ### Active
 
-[Own and merged PRs](phases/12.2-own-and-merged-reviews/12.2-01-SUMMARY.md) adds opt-in discovery and historical comparisons.
+[GitHub read retries](phases/12.3-github-read-retries/12.3-01-SUMMARY.md) keep automatic reviews queued during temporary lookup failures.
 
 ## Current State
 

@@ -27,6 +27,7 @@ fn line<const N: usize>(parts: [&str; N]) -> String {
 
 fn latest(target: &TargetStatus, now_ms: i64) -> Cow<'_, str> {
     match budget::describe(&target.retry, now_ms) {
+        Some(retry) if target.latest.ends_with(&retry) => Cow::Borrowed(&target.latest),
         Some(retry) => Cow::Owned(format!("{}; {retry}", target.latest)),
         None => Cow::Borrowed(&target.latest),
     }

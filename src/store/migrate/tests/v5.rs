@@ -118,9 +118,8 @@ async fn version_six_preserves_older_drafts_without_fabricating_a_patch() {
     );
 }
 
-#[tokio::test]
-async fn v10_upgrade_keeps_activity_and_does_not_infer_own_pr_permissions() {
-    let (_tmp, paths) = tokio::task::spawn_blocking(|| {
+async fn with_activity(version: i64) -> (TempDir, Paths) {
+    tokio::task::spawn_blocking(move || {
         let (tmp, paths) = version_four(DRAFT);
         let conn = Connection::open(paths.db()).unwrap();
         for sql in [
@@ -135,11 +134,44 @@ async fn v10_upgrade_keeps_activity_and_does_not_infer_own_pr_permissions() {
         }
         conn.execute(include_str!("../../activity/history.sql"), [500])
             .unwrap();
-        conn.pragma_update(None, "user_version", 10).unwrap();
+        if version == 11 {
+            conn.execute_batch(include_str!("../../migrate_v11.sql"))
+                .unwrap();
+        }
+        conn.pragma_update(None, "user_version", version).unwrap();
         (tmp, paths)
     })
     .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn v11_upgrade_preserves_activity_without_fabricating_read_failures() {
+    let (_tmp, paths) = with_activity(11).await;
+    let store = Store::open(&paths).await.unwrap();
+    let events = store.activity().await.unwrap().events;
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].kind, crate::store::activity::Kind::Ready);
+    let code: Option<String> = store
+        .call(|conn| conn.query_row("SELECT read_failure FROM activity", [], |row| row.get(0)))
+        .await
+        .unwrap();
+    assert_eq!(code, None);
+    tokio::task::spawn_blocking(move || {
+        let saved = paths.state_dir().join("diffmate.db.v11-backup");
+        assert_eq!(version(&Connection::open(saved).unwrap()), 11);
+        assert_eq!(
+            version(&Connection::open(paths.db()).unwrap()),
+            crate::store::SCHEMA_VERSION
+        );
+    })
+    .await
     .unwrap();
+}
+
+#[tokio::test]
+async fn v10_upgrade_keeps_activity_and_does_not_infer_own_pr_permissions() {
+    let (_tmp, paths) = with_activity(10).await;
     let store = Store::open(&paths).await.unwrap();
     assert_eq!(store.activity().await.unwrap().events.len(), 1);
     let rows: i64 = store

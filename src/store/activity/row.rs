@@ -2,6 +2,13 @@ use super::{Event, Kind};
 use rusqlite::{Result, Row};
 
 fn failure(row: &Row<'_>) -> Result<&'static str> {
+    let code: Option<String> = row.get("read_failure")?;
+    if let Some(read) = code
+        .as_deref()
+        .and_then(crate::gh::transient::ReadFailure::from_code)
+    {
+        return Ok(read.message);
+    }
     match row.get::<_, Option<String>>("problem")?.as_deref() {
         Some("policy") => return Ok("Codex needs repository permission and a model"),
         Some("github") => return Ok("GitHub request failed"),

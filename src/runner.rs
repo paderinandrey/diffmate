@@ -3,6 +3,7 @@ mod cancelled;
 mod cleanup;
 mod outcome;
 mod process;
+mod read_retry;
 mod resolve;
 mod result;
 pub(crate) mod route;
@@ -98,6 +99,15 @@ pub(crate) async fn execute_review_job<G: Git, H: Gh, A: Agent>(
             let revisions = (&meta, &revision, &choice);
             run::review_run(paths, store, deps, (pr, job), revisions, cancel).await
         }
-        Some(Err(error)) => job_failed(store, job, error.to_string()).await,
+        Some(Err(error)) => {
+            read_retry::handle(
+                store,
+                job,
+                started.origin,
+                deps.settings.max_retries(),
+                error,
+            )
+            .await
+        }
     }
 }

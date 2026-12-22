@@ -132,6 +132,31 @@ PR lookups, reconciliation, and comment sync. A search timeout leaves
 tracking unchanged. A sync timeout schedules another attempt, and a
 reconciliation timeout leaves the publication outcome unknown.
 
+### Automatic retries before review
+
+If the automatic runner times out while reading a PR (`gh pr view`) or
+checking its GitHub login (`gh api user`), it schedules another attempt
+on the same job. Recognized network failures, HTTP 408, 429 and 5xx
+responses follow the same rule. A failed lookup starts no model call
+and leaves the runner free for other jobs.
+
+By default, the first retry waits one minute and the second waits five
+minutes. Further retries, if enabled, wait five minutes each. Lookups
+and automatic runs share one retry budget per head. Set `max_retries = 0`
+at the top of the configuration to disable retries for new budgets.
+Restarting with a different value preserves each saved budget and the
+time of its next attempt.
+
+Each attempt checks eligibility again. A new head gets its own debounce
+and budget. A discarded or closed PR stops, and a draft waits until ready.
+Activity Log shows the failed operation and the next retry time. The
+runner sends a failure notification only when it gives up.
+
+Manual jobs and authorization errors keep their existing behavior.
+A poll failure is checked on the next poll and uses no job retries.
+The change adds no retries to GitHub writes and never resubmits old
+failed jobs.
+
 ## Grok output
 
 The default `grok_output = "native"` passes `--json-schema` to Grok and
@@ -490,8 +515,8 @@ still update the thread between them.
 ## Update
 
 Close older `tui` and `review` processes before restarting `watch` with
-the new binary. The first command that opens a v10 database for writing
-saves `diffmate.db.v10-backup` beside it before migrating to v11. Older
+the new binary. The first command that opens a v11 database for writing
+saves `diffmate.db.v11-backup` beside it before migrating to v12. Older
 versions get a backup with their original version number. Runs from before v9
 retain Grok as the reviewer with the CLI default model. The
 `status` and `doctor` commands do not migrate the database.

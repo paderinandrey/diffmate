@@ -16,6 +16,8 @@ Press `L` from the queue, a draft or the diff to see poll health and the last 50
 
 ## Phases
 
+- [x] Phase 12.3 — [GitHub read retries](phases/12.3-github-read-retries/12.3-01-SUMMARY.md) before automatic reviews, with persisted retry limits and Activity Log updates.
+
 - [x] Phase 12.2 — [Own and merged PRs](phases/12.2-own-and-merged-reviews/12.2-01-SUMMARY.md), opt-in discovery by author and manual review of the original diff after a merge.
 
 - [x] Phase 12.1 — [Activity Log](phases/12.1-activity-log/12.1-01-SUMMARY.md), with local SQLite history and a read-only TUI view.

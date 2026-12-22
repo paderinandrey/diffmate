@@ -94,3 +94,31 @@ async fn a_signal_before_start_waits_until_the_attempt_is_running() {
         Some(StopReason::Shutdown)
     );
 }
+
+#[tokio::test(start_paused = true)]
+async fn shutdown_returns_when_a_pre_run_retry_was_already_committed() {
+    let (_temp, store, job) = fixture().await;
+    store.start_job(job).await.unwrap().unwrap();
+    let due = crate::store::now_ms() + 60_000;
+    let next = crate::recovery::rules::JobNext::Requeue {
+        retry_count: 1,
+        max_retries: Some(2),
+        next_attempt_at: Some(due),
+    };
+    store.resolve_job(job, next).await.unwrap();
+    let (stop, cancel) = watch::channel(false);
+    let review = async {
+        tokio::task::yield_now().await;
+        "requeued"
+    };
+    let finish = finish_stopping(&stop, review, &store, job, StopReason::Shutdown);
+    assert_eq!(
+        tokio::time::timeout(Duration::from_secs(5), finish)
+            .await
+            .unwrap(),
+        "requeued"
+    );
+    assert!(*cancel.borrow());
+    assert_eq!(store.stop_reason(job).await.unwrap(), None);
+    assert_eq!(store.earliest_next_attempt().await.unwrap(), Some(due));
+}

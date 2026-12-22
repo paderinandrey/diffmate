@@ -16,6 +16,8 @@ mod poll;
 #[allow(dead_code)]
 #[path = "signals/process.rs"]
 mod process;
+#[path = "watch/read_retry.rs"]
+mod read_retry;
 #[path = "watch/shutdown.rs"]
 mod shutdown;
 mod support;

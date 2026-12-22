@@ -81,7 +81,9 @@ fn status_sql(view: View) -> String {
     LEFT JOIN drafts picked_draft ON picked_draft.run_id = picked.id
     LEFT JOIN jobs j ON j.id = (SELECT max(id) FROM jobs WHERE target_id = t.id AND kind = 'review')
     LEFT JOIN runs r ON r.id = coalesce(j.result_run_id,
-        (SELECT max(id) FROM runs WHERE job_id = j.id))"
+        (SELECT max(id) FROM runs WHERE job_id = j.id))
+        AND (j.state != 'failed' OR j.failure_reason IS NULL OR r.finished_at IS NULL
+             OR r.finished_at >= j.updated_at)"
     )
 }
 
