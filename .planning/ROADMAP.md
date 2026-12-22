@@ -2,14 +2,7 @@
 
 ## Activity Log
 
-Before v1.3, add a read-only TUI screen that follows `watch` events without requiring a second terminal.
-
-- Show the last successful GitHub poll and any later polling error so an empty queue is distinguishable from a failed check.
-- Follow each direct review request from detection through the queue to the start of the review. Show timestamps, repository, PR number, reviewer and selection reason when available.
-- Show the finding count when a draft is ready. On failure, show the reason and the next retry time if one is scheduled.
-- Refresh automatically. Opening the log must never start a review or publish to GitHub.
-
-Decide how to open the screen, where events come from and how long to keep them before implementation.
+Press `L` from the queue, a draft or the diff to see poll health and the last 500 review events. [Using the log](../docs/install.md#activity-log) · [Local verification](phases/12.1-activity-log/12.1-01-SUMMARY.md)
 
 ## Milestones
 
@@ -22,6 +15,8 @@ Decide how to open the screen, where events come from and how long to keep them 
 - ✅ **v1.0 SPEC** — Phases 1-5 (shipped 2026-11-14)
 
 ## Phases
+
+- [x] Phase 12.1 — [Activity Log](phases/12.1-activity-log/12.1-01-SUMMARY.md), with local SQLite history and a read-only TUI view.
 
 - [x] Phase 11 — [Grok output compatibility](phases/11-grok-compatibility/11-01-SUMMARY.md), verified against a synthetic example after the [v1.2 merge](https://github.com/paderinandrey/diffmate/pull/20).
 - [x] Phase 12 — [Codex and reviewer selection](phases/12-reviewer-routing/12-01-SUMMARY.md), verified with local fixtures. Codex requires explicit repository permission and a model.
