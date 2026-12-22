@@ -282,7 +282,8 @@ own_repositories = ["example/widgets"]
   GitHub login. It checks again before running an automatic job. Removing
   a repository from this list and restarting the watcher stops pending
   automatic work that depended on ownership. Discarding an own PR keeps
-  it out of the queue while it remains open.
+  it out of the queue across subsequent pushes and reopens. A later
+  direct request can restore tracking after an observed absence.
 - `own_repositories` controls discovery. `codex_repositories` controls
   whether a review may go to Codex. Changing one list leaves the other
   intact. Direct requests keep their existing behavior and take precedence
