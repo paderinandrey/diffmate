@@ -1,3 +1,4 @@
+mod own;
 mod schedule;
 pub(super) use schedule::Schedule;
 
@@ -7,33 +8,52 @@ use crate::gh::{DirectRequest, Gh, PrMeta};
 use crate::pr_url::PrRef;
 use crate::store::poll::{Absent, KnownTarget, Observation, SeenRequest};
 use crate::store::{Store, now_ms};
-use std::time::Duration;
 
 pub(super) async fn once<H: Gh>(
     gh: &H,
     store: &Store,
-    debounce: Duration,
+    settings: &crate::config::Settings,
     process: &ProcessInfo,
 ) -> Result<(), Error> {
     let hits = crate::gh::read_with_timeout("search prs", gh.search_review_requested()).await?;
     let known = store.poll_targets().await?;
-    let mut absent = missing(gh, &known, &hits).await;
-    let (seen, later) = present(gh, &known, &hits).await;
-    absent.extend(later);
-    let debounce_ms = i64::try_from(debounce.as_millis()).unwrap_or(i64::MAX);
+    let (mut seen, mut absent) = present(gh, &known, &hits).await;
+    let authored = Box::pin(own::append(
+        gh,
+        &settings.review,
+        &known,
+        &hits,
+        &mut seen,
+        &mut absent,
+    ))
+    .await;
+    absent.extend(missing(gh, &known, &hits, &seen).await);
+    let debounce_ms = i64::try_from(settings.debounce().as_millis()).unwrap_or(i64::MAX);
     store
-        .apply_observations(seen, absent, now_ms(), debounce_ms, process)
-        .await
+        .apply_scan(
+            seen,
+            absent,
+            now_ms(),
+            debounce_ms,
+            process,
+            authored.is_ok(),
+        )
+        .await?;
+    authored
 }
 
 async fn missing<H: Gh>(
     gh: &H,
     known: &[KnownTarget],
     hits: &[DirectRequest],
+    seen: &[Observation<SeenRequest>],
 ) -> Vec<Observation<(PrRef, Absent)>> {
     let mut rows = Vec::new();
     for target in known {
-        if hits.iter().any(|hit| hit.pr == target.pr) {
+        if target.own_author.is_some()
+            || hits.iter().any(|hit| hit.pr == target.pr)
+            || seen.iter().any(|s| s.value.pr == target.pr)
+        {
             continue;
         }
         let started = now_ms();
@@ -89,6 +109,7 @@ async fn present<H: Gh>(
                 continue;
             }
             Ok(meta) => SeenRequest {
+                own_author: None,
                 pr: hit.pr.clone(),
                 is_draft: meta.is_draft,
                 head_sha: Some(meta.head_sha),
@@ -101,6 +122,7 @@ async fn present<H: Gh>(
 
 fn from_search(hit: &DirectRequest) -> SeenRequest {
     SeenRequest {
+        own_author: None,
         pr: hit.pr.clone(),
         is_draft: hit.is_draft,
         head_sha: None,

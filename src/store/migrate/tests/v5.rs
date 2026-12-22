@@ -119,6 +119,46 @@ async fn version_six_preserves_older_drafts_without_fabricating_a_patch() {
 }
 
 #[tokio::test]
+async fn v10_upgrade_keeps_activity_and_does_not_infer_own_pr_permissions() {
+    let (_tmp, paths) = tokio::task::spawn_blocking(|| {
+        let (tmp, paths) = version_four(DRAFT);
+        let conn = Connection::open(paths.db()).unwrap();
+        for sql in [
+            include_str!("../../migrate_v5.sql"),
+            include_str!("../../migrate_v6.sql"),
+            include_str!("../../migrate_v7.sql"),
+            include_str!("../../migrate_v8.sql"),
+            include_str!("../../migrate_v9.sql"),
+            include_str!("../../migrate_v10.sql"),
+        ] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.execute(include_str!("../../activity/history.sql"), [500])
+            .unwrap();
+        conn.pragma_update(None, "user_version", 10).unwrap();
+        (tmp, paths)
+    })
+    .await
+    .unwrap();
+    let store = Store::open(&paths).await.unwrap();
+    assert_eq!(store.activity().await.unwrap().events.len(), 1);
+    let rows: i64 = store
+        .call(|conn| {
+            conn.query_row(
+                "SELECT count(*) FROM targets WHERE own_author IS NULL",
+                [],
+                |row| row.get(0),
+            )
+        })
+        .await
+        .unwrap();
+    assert_eq!(rows, 1);
+    tokio::task::spawn_blocking(move || assert!(backed_up(&paths, 10)))
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
 async fn v9_activity_log_seeds_one_record_per_job_without_fabricating_poll_health() {
     let (_tmp, paths) = tokio::task::spawn_blocking(|| {
         let (tmp, paths) = version_four(&format!("{DRAFT}{FINDINGS}"));

@@ -39,6 +39,9 @@ impl Gh for FakeGh {
             is_draft: self.draft,
         }))
     }
+    fn current_login(&self) -> Done<String> {
+        ready(Ok("owner".into()))
+    }
     fn discussion(&self, _: &PrRef) -> Done<Discussion> {
         unreachable!()
     }

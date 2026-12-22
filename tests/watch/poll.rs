@@ -14,6 +14,8 @@ mod life;
 mod manual;
 #[path = "notify.rs"]
 mod notify;
+#[path = "poll/own.rs"]
+mod own;
 #[path = "poll/ready.rs"]
 mod ready;
 #[path = "poll/reviewer.rs"]

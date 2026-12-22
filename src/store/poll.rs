@@ -24,12 +24,14 @@ impl<T> Observation<T> {
 }
 
 pub(crate) struct SeenRequest {
+    pub own_author: Option<String>,
     pub pr: PrRef,
     pub is_draft: bool,
     pub head_sha: Option<String>,
 }
 
 pub(crate) enum Absent {
+    Ineligible,
     Skip,
     Closed {
         head_sha: Option<String>,
@@ -41,6 +43,7 @@ pub(crate) enum Absent {
 }
 
 pub(crate) struct KnownTarget {
+    pub own_author: Option<String>,
     pub pr: PrRef,
     pub tracking: String,
     pub request_seen: bool,
@@ -84,6 +87,7 @@ impl Store {
             .await
     }
 
+    #[cfg(test)]
     pub async fn apply_observations(
         &self,
         seen: Vec<Observation<SeenRequest>>,
@@ -92,12 +96,28 @@ impl Store {
         debounce_ms: i64,
         process: &ProcessInfo,
     ) -> Result<(), Error> {
+        self.apply_scan(seen, absent, now_ms, debounce_ms, process, true)
+            .await
+    }
+
+    pub async fn apply_scan(
+        &self,
+        seen: Vec<Observation<SeenRequest>>,
+        absent: Vec<Observation<(PrRef, Absent)>>,
+        now_ms: i64,
+        debounce_ms: i64,
+        process: &ProcessInfo,
+        complete: bool,
+    ) -> Result<(), Error> {
         let (pid, started) = (process.pid, process.started_at_ms);
         self.call(move |conn| {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
             tracking::apply(&tx, &seen, &absent, now_ms)?;
             schedule::apply(&tx, &seen, &absent, now_ms, debounce_ms, pid, started)?;
-            super::activity::poll::success(&tx, now_ms, seen.len())?;
+            if complete {
+                let direct = seen.iter().filter(|s| s.value.own_author.is_none()).count();
+                super::activity::poll::success(&tx, now_ms, direct)?;
+            }
             tx.commit()
         })
         .await

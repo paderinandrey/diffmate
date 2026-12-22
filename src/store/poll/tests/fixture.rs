@@ -36,6 +36,7 @@ pub(super) const fn process() -> ProcessInfo {
 
 pub(super) fn seen(number: u64, draft: bool, head: Option<&str>) -> SeenRequest {
     SeenRequest {
+        own_author: None,
         pr: pr(number),
         is_draft: draft,
         head_sha: head.map(str::to_string),

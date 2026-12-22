@@ -19,6 +19,13 @@ pub(crate) struct PrMeta {
 }
 
 impl PrMeta {
+    pub fn is_owned_open(&self, login: &str) -> bool {
+        self.state.eq_ignore_ascii_case("open")
+            && !login.is_empty()
+            && self.author != "unknown"
+            && self.author.eq_ignore_ascii_case(login)
+    }
+
     pub fn merged(&self) -> bool {
         self.state.eq_ignore_ascii_case("merged")
     }

@@ -44,6 +44,16 @@ pub(crate) trait Gh {
     fn search_review_requested(
         &self,
     ) -> impl Future<Output = Result<Vec<DirectRequest>, Error>> + Send;
+    fn search_authored(
+        &self,
+        owner: &str,
+    ) -> impl Future<Output = Result<Vec<DirectRequest>, Error>> + Send
+    where
+        Self: Sized,
+    {
+        let _ = owner;
+        unsupported(self)
+    }
     fn current_login(&self) -> impl Future<Output = Result<String, Error>> + Send
     where
         Self: Sized,
@@ -195,6 +205,18 @@ impl Gh for GhCli {
         let mut gh = self;
         search::search_review_requested(&mut gh, |gh, limit| {
             let command = gh.command(search::search_args(limit));
+            async move { run_tool("gh", command).await }
+        })
+        .await
+    }
+
+    async fn search_authored(&self, owner: &str) -> Result<Vec<DirectRequest>, Error> {
+        let mut gh = self;
+        search::search_review_requested(&mut gh, |gh, limit| {
+            let mut args = search::search_args(limit);
+            args[2] = "author:@me".into();
+            let mut command = gh.command(args);
+            command.args(["--owner", owner]);
             async move { run_tool("gh", command).await }
         })
         .await

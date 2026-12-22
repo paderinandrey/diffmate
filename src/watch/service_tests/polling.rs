@@ -21,8 +21,7 @@ async fn slow_github_reads_preserve_tracking_and_allow_the_next_target() {
         gh.slow_view = Some(1);
         let start = tokio::time::Instant::now();
         let result =
-            crate::watch::poll::once(&gh, store, Duration::from_secs(60), &rig.config.process)
-                .await;
+            crate::watch::poll::once(&gh, store, &rig.config.settings, &rig.config.process).await;
         assert_eq!(start.elapsed(), Duration::from_secs(5));
         assert_eq!(result.is_err(), search);
         let targets = store.poll_targets().await.unwrap();

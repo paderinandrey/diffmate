@@ -106,6 +106,7 @@ mod tests {
             vec![Observation::new(
                 started,
                 SeenRequest {
+                    own_author: None,
                     pr: pr.clone(),
                     is_draft: false,
                     head_sha: Some(sha.into()),
@@ -180,6 +181,7 @@ mod tests {
             Observation::new(
                 started,
                 SeenRequest {
+                    own_author: None,
                     pr: pr(number),
                     is_draft: false,
                     head_sha: Some(sha.into()),

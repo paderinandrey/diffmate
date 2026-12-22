@@ -27,6 +27,7 @@ pub(crate) struct Policy {
     pub default: Mode,
     pub codex_model: Option<String>,
     pub codex_repositories: Vec<String>,
+    pub own_repositories: Vec<String>,
 }
 
 impl Policy {
@@ -34,12 +35,23 @@ impl Policy {
         if self.default == Mode::Auto {
             return Err("default must be grok or codex");
         }
-        if self.codex_repositories.iter().any(|entry| {
-            !entry
-                .split_once('/')
-                .is_some_and(|(owner, repo)| valid_name(owner) && valid_name(repo))
-        }) {
-            return Err("codex_repositories requires exact owner/repo entries");
+        for (list, message) in [
+            (
+                &self.codex_repositories,
+                "codex_repositories requires exact owner/repo entries",
+            ),
+            (
+                &self.own_repositories,
+                "own_repositories requires exact owner/repo entries",
+            ),
+        ] {
+            if list.iter().any(|entry| {
+                !entry
+                    .split_once('/')
+                    .is_some_and(|(owner, repo)| valid_name(owner) && valid_name(repo))
+            }) {
+                return Err(message);
+            }
         }
         if let Some(model) = &self.codex_model {
             if !valid_name(model) {
@@ -54,6 +66,13 @@ impl Policy {
             return Err("set codex_model and codex_repositories before selecting Codex");
         }
         Ok(())
+    }
+
+    pub fn tracks_own(&self, pr: &PrRef) -> bool {
+        let slug = format!("{}/{}", pr.owner, pr.repo);
+        self.own_repositories
+            .iter()
+            .any(|r| r.eq_ignore_ascii_case(&slug))
     }
 
     pub fn model_for(&self, pr: &PrRef) -> Option<&str> {

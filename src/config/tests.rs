@@ -99,6 +99,26 @@ proptest! {
     }
 }
 #[test]
+fn own_pr_discovery_is_opt_in_and_independent_of_codex() {
+    let pr = crate::pr_url::parse("https://github.com/acme/demo/pull/1").unwrap();
+    assert!(!Settings::default().review.tracks_own(&pr));
+    let policy = parse("[review]\nown_repositories=['Acme/Demo']", Path::new(PATH))
+        .unwrap()
+        .review;
+    assert!(policy.tracks_own(&pr));
+    assert!(policy.model_for(&pr).is_none());
+    for scope in ["acme/*", "acme/demo/other", "acme", "../repo", ""] {
+        assert!(
+            parse(
+                &format!("[review]\nown_repositories=['{scope}']"),
+                Path::new(PATH)
+            )
+            .is_err()
+        );
+    }
+}
+
+#[test]
 fn codex_requires_an_explicit_model_and_exact_repositories() {
     for values in [
         "mode='codex'",

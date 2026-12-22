@@ -15,8 +15,14 @@ pub(crate) fn request(
     target: i64,
     at: i64,
     draft: bool,
+    own: bool,
 ) -> rusqlite::Result<()> {
-    let kind = if draft { "draft_request" } else { "requested" };
+    let kind = match (own, draft) {
+        (false, false) => "requested",
+        (false, true) => "draft_request",
+        (true, false) => "own",
+        (true, true) => "own_draft",
+    };
     tx.execute(
         "INSERT INTO activity(at,target_id,kind) VALUES(?1,?2,?3)",
         params![at, target, kind],

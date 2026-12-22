@@ -6,11 +6,20 @@ use crate::runner::{Deps, ReviewResult, execute_review_job};
 use crate::store::{Store, now_ms, poll::SeenRequest};
 
 async fn attempt(gh: FakeGh) -> (ReviewResult, Store, FakeGit, tempfile::TempDir) {
+    attempt_with(gh, None, false).await
+}
+
+async fn attempt_with(
+    gh: FakeGh,
+    author: Option<&str>,
+    allowed: bool,
+) -> (ReviewResult, Store, FakeGit, tempfile::TempDir) {
     let tmp = tempfile::tempdir().unwrap();
     let paths = Paths::new(tmp.path().join("state"), tmp.path().join("cache"));
     let store = Store::open(&paths).await.unwrap();
     let pr = parse("https://github.com/o/r/pull/1").unwrap();
     let seen = SeenRequest {
+        own_author: author.map(String::from),
         pr: pr.clone(),
         head_sha: Some("polled-head".into()),
         is_draft: false,
@@ -24,16 +33,31 @@ async fn attempt(gh: FakeGh) -> (ReviewResult, Store, FakeGit, tempfile::TempDir
         .await
         .unwrap();
     let job = store.next_runnable_job(60_001).await.unwrap().unwrap().job;
+    let mut settings = crate::config::Settings::default();
+    if allowed {
+        settings.review.own_repositories.push("o/r".into());
+    }
     let deps = Deps {
         gh,
         git: FakeGit::default(),
         agent: UncalledAgent,
-        settings: crate::config::Settings::default(),
+        settings,
     };
     let (_tx, cancel) = tokio::sync::watch::channel(false);
     let result = execute_review_job(&paths, &store, &deps, &pr, &job, &cancel).await;
     assert!(!paths.runs_dir().exists());
     (result, store, deps.git, tmp)
+}
+
+#[tokio::test]
+async fn own_pr_rechecks_login_and_repository_before_git_or_agent() {
+    for (login, allowed) in [("owner", false), ("different", true)] {
+        let (result, store, git, _dir) =
+            attempt_with(FakeGh::default(), Some(login), allowed).await;
+        assert!(matches!(result, ReviewResult::JobCancelled { .. }));
+        assert!(git.0.lock().unwrap().is_empty());
+        assert!(store.poll_targets().await.unwrap().is_empty());
+    }
 }
 
 #[tokio::test]

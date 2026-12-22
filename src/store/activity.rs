@@ -9,6 +9,7 @@ use crate::error::Error;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Kind {
     Requested,
+    Own,
     Queued,
     Held,
     Preparing,
