@@ -29,7 +29,7 @@ impl Gh for FakeGh {
             url: pr.web_url(),
             title: "changed".into(),
             body: String::new(),
-            author: "owner".into(),
+            author: Some("owner".into()),
             base_ref: "new-main".into(),
             head_ref: "branch".into(),
             head_sha: self.head.into(),

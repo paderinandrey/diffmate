@@ -72,7 +72,7 @@ impl Gh for Fake {
             url: String::new(),
             title: String::new(),
             body: String::new(),
-            author: String::new(),
+            author: None,
             base_ref: String::new(),
             head_ref: String::new(),
             head_sha: self.next_head(),

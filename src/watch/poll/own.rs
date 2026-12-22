@@ -31,21 +31,19 @@ pub(super) async fn append<H: Gh>(
             ));
         }
     }
-    let owners: BTreeSet<_> = policy
+    let repos: Vec<_> = policy
         .own_repositories
         .iter()
-        .filter_map(|s| s.split_once('/'))
-        .map(|(owner, _)| owner.to_ascii_lowercase())
+        .map(|name| name.to_ascii_lowercase())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
         .collect();
-    for owner in owners {
-        let hits = read_with_timeout("own PR search", gh.search_authored(&owner)).await?;
+    for batch in repos.chunks(20) {
+        let hits = read_with_timeout("own PR search", gh.search_authored(batch)).await?;
         for hit in hits {
-            if hit.pr.owner == owner
-                && policy.tracks_own(&hit.pr)
+            if policy.tracks_own(&hit.pr)
                 && !requested(&hit.pr)
-                && !known
-                    .iter()
-                    .any(|t| t.pr == hit.pr && t.tracking == "tracked" && t.own_author.is_none())
+                && !known.iter().any(|t| t.pr == hit.pr)
                 && !candidates.contains(&hit.pr)
             {
                 candidates.push(hit.pr);

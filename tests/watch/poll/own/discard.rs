@@ -8,7 +8,7 @@ fn own_pr_discard_checks_for_closure_without_reenrolling() {
         seed_tracked(&s);
         let db = rusqlite::Connection::open(s.db_path()).unwrap();
         db.execute(
-            "UPDATE targets SET tracking='untracked', own_author='fixture-author'",
+            "UPDATE targets SET tracking='untracked', own_author='fixture-author', own_discarded=1",
             [],
         )
         .unwrap();
@@ -31,10 +31,7 @@ fn own_pr_discard_checks_for_closure_without_reenrolling() {
             ),
             1
         );
-        assert_eq!(
-            query(&s, "SELECT request_seen FROM targets"),
-            i64::from(state == "OPEN")
-        );
+        assert_eq!(query(&s, "SELECT request_seen FROM targets"), 0);
         assert_eq!(query(&s, "SELECT count(*) FROM jobs"), 0);
         assert!(s.claude.calls().is_empty());
     }

@@ -15,11 +15,19 @@ pub(crate) enum Admission {
 }
 
 impl Store {
-    pub async fn revoke_own_job(&self, job: &EnqueuedJob) -> Result<(), Error> {
+    pub async fn revoke_own_job(&self, job: &EnqueuedJob) -> Result<bool, Error> {
         let (target, job) = (job.target_id, job.job_id);
         self.call(move |conn| {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
             let now = now_ms();
+            let direct: bool = tx.query_row(
+                "SELECT tracking='tracked' AND own_author IS NULL FROM targets WHERE id=?1",
+                [target],
+                |r| r.get(0),
+            )?;
+            if direct {
+                return Ok(false);
+            }
             super::tracking::revoke(&tx, target, now)?;
             tx.execute(
                 "UPDATE jobs SET state='cancelled', updated_at=?1, next_attempt_at=NULL,
@@ -27,7 +35,8 @@ impl Store {
                 WHERE id=?2 AND origin='automatic' AND state='running'",
                 params![now, job],
             )?;
-            tx.commit()
+            tx.commit()?;
+            Ok(true)
         })
         .await
     }

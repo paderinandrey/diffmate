@@ -17,7 +17,7 @@ pub(super) fn render(pr: &PrRef, meta: &PrMeta, revision: &Revision) -> String {
         label = pr.label(),
         number = meta.number,
         title = meta.title,
-        author = meta.author,
+        author = meta.author.as_deref().unwrap_or("unknown"),
         state = meta.state,
         url = meta.url,
         base = meta.base_ref,

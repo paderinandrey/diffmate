@@ -58,9 +58,6 @@ async fn missing<H: Gh>(
         }
         let started = now_ms();
         let observed = classify(crate::gh::verified_view(gh, &target.pr).await);
-        if target.own_author.is_some() && matches!(observed, Absent::Open { .. }) {
-            continue;
-        }
         rows.push(Observation::new(started, (target.pr.clone(), observed)));
     }
     rows

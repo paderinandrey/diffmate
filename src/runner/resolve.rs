@@ -25,18 +25,20 @@ pub(super) async fn resolve<G: Git, H: Gh, A>(
 ) -> Result<Option<(PrMeta, Revision)>, Error> {
     let automatic = started.origin == JobOrigin::Automatic;
     let owner = started.own_author.as_deref().filter(|_| automatic);
-    if owner.is_some() && !deps.settings.review.tracks_own(pr) {
-        store.revoke_own_job(job).await?;
+    let enabled = deps.settings.review.tracks_own(pr);
+    if owner.is_some() && !enabled && store.revoke_own_job(job).await? {
         return Ok(None);
     }
     let meta = crate::gh::verified_view(&deps.gh, pr).await?;
     let closed = super::run::closed(&meta.state);
     if let Some(expected) = owner
+        && enabled
         && !closed
     {
         let login = crate::gh::read_with_timeout("api user", deps.gh.current_login()).await?;
-        if !expected.eq_ignore_ascii_case(&login) || !meta.is_owned_open(&login) {
-            store.revoke_own_job(job).await?;
+        if (!expected.eq_ignore_ascii_case(&login) || !meta.is_owned_open(&login))
+            && store.revoke_own_job(job).await?
+        {
             return Ok(None);
         }
     }

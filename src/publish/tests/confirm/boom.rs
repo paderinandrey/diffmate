@@ -85,7 +85,7 @@ fn cmd(detail: &str) -> Error {
 
 #[rustfmt::skip]
 fn meta(number: u64) -> PrMeta {
-    PrMeta { number, url: String::new(), title: String::new(), body: String::new(), author: String::new(), base_ref: String::new(), head_ref: String::new(), head_sha: RUN.into(), base_sha: None, is_cross_repository: false, state: String::new(), is_draft: false }
+    PrMeta { number, url: String::new(), title: String::new(), body: String::new(), author: None, base_ref: String::new(), head_ref: String::new(), head_sha: RUN.into(), base_sha: None, is_cross_repository: false, state: String::new(), is_draft: false }
 }
 
 fn miss<T>() -> std::future::Ready<Result<T, Error>> {

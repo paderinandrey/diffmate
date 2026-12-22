@@ -46,12 +46,12 @@ pub(crate) trait Gh {
     ) -> impl Future<Output = Result<Vec<DirectRequest>, Error>> + Send;
     fn search_authored(
         &self,
-        owner: &str,
+        repos: &[String],
     ) -> impl Future<Output = Result<Vec<DirectRequest>, Error>> + Send
     where
         Self: Sized,
     {
-        let _ = owner;
+        let _ = repos;
         unsupported(self)
     }
     fn current_login(&self) -> impl Future<Output = Result<String, Error>> + Send
@@ -204,19 +204,19 @@ impl Gh for GhCli {
     async fn search_review_requested(&self) -> Result<Vec<DirectRequest>, Error> {
         let mut gh = self;
         search::search_review_requested(&mut gh, |gh, limit| {
-            let command = gh.command(search::search_args(limit));
+            let command = gh.command(search::search_args(limit, "user-review-requested:@me"));
             async move { run_tool("gh", command).await }
         })
         .await
     }
 
-    async fn search_authored(&self, owner: &str) -> Result<Vec<DirectRequest>, Error> {
+    async fn search_authored(&self, repos: &[String]) -> Result<Vec<DirectRequest>, Error> {
         let mut gh = self;
         search::search_review_requested(&mut gh, |gh, limit| {
-            let mut args = search::search_args(limit);
-            args[2] = "author:@me".into();
-            let mut command = gh.command(args);
-            command.args(["--owner", owner]);
+            let mut command = gh.command(search::search_args(limit, "author:@me"));
+            for repo in repos {
+                command.args(["--repo", repo]);
+            }
             async move { run_tool("gh", command).await }
         })
         .await

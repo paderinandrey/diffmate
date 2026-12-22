@@ -73,7 +73,7 @@ pub(super) fn meta(pr: &PrRef) -> PrMeta {
         url: String::new(),
         title: String::new(),
         body: String::new(),
-        author: String::new(),
+        author: None,
         base_ref: String::new(),
         head_ref: String::new(),
         head_sha: "abc123".into(),

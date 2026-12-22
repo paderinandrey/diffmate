@@ -8,7 +8,7 @@ pub(crate) struct PrMeta {
     pub url: String,
     pub title: String,
     pub body: String,
-    pub author: String,
+    pub author: Option<String>,
     pub base_ref: String,
     pub base_sha: Option<String>,
     pub head_ref: String,
@@ -22,8 +22,10 @@ impl PrMeta {
     pub fn is_owned_open(&self, login: &str) -> bool {
         self.state.eq_ignore_ascii_case("open")
             && !login.is_empty()
-            && self.author != "unknown"
-            && self.author.eq_ignore_ascii_case(login)
+            && self
+                .author
+                .as_deref()
+                .is_some_and(|author| author.eq_ignore_ascii_case(login))
     }
 
     pub fn merged(&self) -> bool {
@@ -69,7 +71,7 @@ impl From<Raw> for PrMeta {
             url: raw.url,
             title: raw.title,
             body: raw.body.unwrap_or_default(),
-            author: raw.author.map_or_else(|| "unknown".into(), |a| a.login),
+            author: raw.author.map(|a| a.login),
             base_ref: raw.base_ref_name,
             base_sha: raw.base_ref_oid,
             head_ref: raw.head_ref_name,
@@ -80,6 +82,9 @@ impl From<Raw> for PrMeta {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
 
 pub(super) fn parse(stdout: &[u8]) -> Result<PrMeta, Error> {
     Ok(serde_json::from_slice::<Raw>(stdout)?.into())

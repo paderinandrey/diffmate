@@ -54,7 +54,7 @@ fn own_open_pr_runs_once_and_does_not_count_as_a_direct_request() {
         .iter()
         .find(|call| call.iter().any(|arg| arg == "author:@me"))
         .unwrap();
-    assert!(search.windows(2).any(|p| p == ["--owner", "o"]));
+    assert!(search.windows(2).any(|p| p == ["--repo", "o/r"]));
     assert!(!calls.iter().flatten().any(|arg| arg.contains("elsewhere")));
     assert_eq!(query(&s, "SELECT count(*) FROM publications"), 0);
 }
