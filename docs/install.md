@@ -281,7 +281,8 @@ own_repositories = ["example/widgets"]
 - The watcher checks the canonical PR and its author against the current
   GitHub login. It checks again before running an automatic job. Removing
   a repository from this list and restarting the watcher stops pending
-  automatic work that depended on ownership. Discarding an own PR keeps
+  automatic work that depended on ownership. The watcher still checks for
+  closure so it can clean up fetched Git refs. Discarding an own PR keeps
   it out of the queue across subsequent pushes and reopens. A later
   direct request can restore tracking after an observed absence.
 - `own_repositories` controls discovery. `codex_repositories` controls

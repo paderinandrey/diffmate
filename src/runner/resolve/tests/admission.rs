@@ -56,7 +56,11 @@ async fn own_pr_rechecks_login_and_repository_before_git_or_agent() {
             attempt_with(FakeGh::default(), Some(login), allowed).await;
         assert!(matches!(result, ReviewResult::JobCancelled { .. }));
         assert!(git.0.lock().unwrap().is_empty());
-        assert!(store.poll_targets().await.unwrap().is_empty());
+        let targets = store.poll_targets().await.unwrap();
+        assert_eq!(targets.len(), 1);
+        assert_eq!(targets[0].tracking, "untracked");
+        assert!(targets[0].own_author.is_none() && !targets[0].request_seen);
+        assert!(store.next_runnable_job(i64::MAX).await.unwrap().is_none());
     }
 }
 

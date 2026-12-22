@@ -55,13 +55,13 @@ fn see(tx: &Transaction, row: &SeenRequest, now: i64) -> rusqlite::Result<()> {
     crate::store::targets::clear_ref_cleanup(tx, id)?;
     let changed = if let Some(author) = &row.own_author {
         tx.execute(
-            "UPDATE targets SET tracking='tracked', own_author=?2
+            "UPDATE targets SET tracking='tracked', own_author=?2, watch_for_closure=0
              WHERE id=?1 AND tracking='untracked' AND own_discarded=0 AND request_seen=0",
             params![id, author],
         )?
     } else {
         tx.execute(
-            "UPDATE targets SET tracking='tracked', request_seen=1, own_author=NULL, own_discarded=0
+            "UPDATE targets SET tracking='tracked', request_seen=1, own_author=NULL, own_discarded=0, watch_for_closure=0
              WHERE id=?1 AND request_seen=0",
             [id],
         )?
@@ -90,7 +90,7 @@ fn miss(tx: &Transaction, pr: &PrRef, kind: &Absent, now: i64) -> rusqlite::Resu
 
 pub(super) fn revoke(tx: &Transaction, id: TargetId, now: i64) -> rusqlite::Result<()> {
     let removed = tx.execute(
-        "UPDATE targets SET tracking='untracked',request_seen=0,own_author=NULL
+        "UPDATE targets SET tracking='untracked',request_seen=0,own_author=NULL,watch_for_closure=1
         WHERE id=?1 AND own_author IS NOT NULL AND tracking='tracked'",
         [id],
     )?;
@@ -102,8 +102,8 @@ pub(super) fn revoke(tx: &Transaction, id: TargetId, now: i64) -> rusqlite::Resu
 
 pub(super) fn close(tx: &Transaction, id: TargetId, now: i64) -> rusqlite::Result<()> {
     tx.execute(
-        "UPDATE targets SET tracking = 'untracked', request_seen = 0, own_author = NULL
-         WHERE id = ?1 AND (tracking = 'tracked' OR own_author IS NOT NULL)",
+        "UPDATE targets SET tracking = 'untracked', request_seen = 0, own_author = NULL, watch_for_closure=0
+         WHERE id = ?1 AND (tracking = 'tracked' OR own_author IS NOT NULL OR watch_for_closure=1)",
         [id],
     )?;
     tx.execute(

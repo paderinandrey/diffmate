@@ -43,7 +43,10 @@ pub(super) async fn append<H: Gh>(
         for hit in hits {
             if policy.tracks_own(&hit.pr)
                 && !requested(&hit.pr)
-                && !known.iter().any(|t| t.pr == hit.pr)
+                && !known.iter().any(|t| {
+                    t.pr == hit.pr
+                        && (t.tracking == "tracked" || t.request_seen || t.own_author.is_some())
+                })
                 && !candidates.contains(&hit.pr)
             {
                 candidates.push(hit.pr);
