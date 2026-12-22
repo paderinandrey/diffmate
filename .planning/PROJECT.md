@@ -37,7 +37,7 @@ Every PR where my review is directly requested gets an honest, ready-to-read dra
 
 ### Active
 
-[Activity Log](phases/12.1-activity-log/12.1-01-SUMMARY.md) shows poll health and recent review events in the TUI.
+[Own and merged PRs](phases/12.2-own-and-merged-reviews/12.2-01-SUMMARY.md) adds opt-in discovery and historical comparisons.
 
 ## Current State
 
@@ -53,8 +53,8 @@ The [roadmap](ROADMAP.md#milestones) continues with diff search, viewed files an
 
 These are the SPEC non-goals.
 
-- Automatically reviewing PRs nobody asked me to review - a manual run on any PR I can read is allowed, but it never starts tracking.
-- Review requests made to a team I belong to - the MVP handles direct requests only.
+- Automatic reviews without a direct request or explicit opt-in for my own PRs. Manual review by itself never starts tracking.
+- Team review requests alone never start tracking.
 - Running the code under review (tests, builds, scripts, hooks) - the agent is read-only, which is part of the isolation guarantee.
 - Submitting, approving, or requesting changes without my explicit action - publication always needs my action and a decision on every finding.
 - A team bot - diffmate acts as me, on my machine, with my `gh` credentials.

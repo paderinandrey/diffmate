@@ -16,6 +16,8 @@ Press `L` from the queue, a draft or the diff to see poll health and the last 50
 
 ## Phases
 
+- [x] Phase 12.2 — [Own and merged PRs](phases/12.2-own-and-merged-reviews/12.2-01-SUMMARY.md), opt-in discovery by author and manual review of the original diff after a merge.
+
 - [x] Phase 12.1 — [Activity Log](phases/12.1-activity-log/12.1-01-SUMMARY.md), with local SQLite history and a read-only TUI view.
 
 - [x] Phase 11 — [Grok output compatibility](phases/11-grok-compatibility/11-01-SUMMARY.md), verified against a synthetic example after the [v1.2 merge](https://github.com/paderinandrey/diffmate/pull/20).
