@@ -1,3 +1,5 @@
+#[path = "own/discard.rs"]
+mod discard;
 #[path = "own/exclusions.rs"]
 mod exclusions;
 use super::super::{URL, with_pr};

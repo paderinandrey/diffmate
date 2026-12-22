@@ -50,18 +50,18 @@ async fn missing<H: Gh>(
 ) -> Vec<Observation<(PrRef, Absent)>> {
     let mut rows = Vec::new();
     for target in known {
-        if target.own_author.is_some()
+        if (target.own_author.is_some() && target.tracking == "tracked")
             || hits.iter().any(|hit| hit.pr == target.pr)
             || seen.iter().any(|s| s.value.pr == target.pr)
         {
             continue;
         }
         let started = now_ms();
-        let result = crate::gh::verified_view(gh, &target.pr).await;
-        rows.push(Observation::new(
-            started,
-            (target.pr.clone(), classify(result)),
-        ));
+        let observed = classify(crate::gh::verified_view(gh, &target.pr).await);
+        if target.own_author.is_some() && matches!(observed, Absent::Open { .. }) {
+            continue;
+        }
+        rows.push(Observation::new(started, (target.pr.clone(), observed)));
     }
     rows
 }
