@@ -6,6 +6,7 @@ use rusqlite::{Transaction, params};
 
 mod queue;
 mod read;
+pub(crate) use read::ReadOutcome;
 mod revision;
 #[cfg(test)]
 mod tests;

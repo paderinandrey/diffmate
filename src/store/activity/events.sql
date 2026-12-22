@@ -1,4 +1,4 @@
-SELECT a.id, a.at, a.kind, a.due, j.origin,
+SELECT a.id, a.at, a.kind, a.read_failure, a.due, j.origin,
        t.owner || '/' || t.repo || '#' || t.number AS label,
        r.reviewer, r.reviewer_model, r.reviewer_reason, r.failure_kind, r.interrupted_cause,
        length(d.review_patch) = 0 AS empty_diff,

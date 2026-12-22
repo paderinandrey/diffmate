@@ -19,7 +19,7 @@ async fn failed(f: &Fixture, origin: JobOrigin, detail: &str, limit: u32) -> Rev
 #[tokio::test(start_paused = true)]
 async fn budget_survives_restart_and_notifies_only_at_exhaustion() {
     let mut f = Fixture::new(JobOrigin::Automatic).await;
-    for (number, limit, delay) in [(1, 2, 60_000), (2, 9, 300_000)] {
+    for (number, limit, delay) in [(1, 2, 60_000), (2, 0, 300_000)] {
         let now = now_ms();
         let result = failed(&f, JobOrigin::Automatic, "HTTP 503", limit).await;
         assert!(matches!(result, ReviewResult::ReadRetry { .. }));
@@ -36,6 +36,20 @@ async fn budget_survives_restart_and_notifies_only_at_exhaustion() {
     assert!(
         matches!(&final_result, ReviewResult::JobFailed { reason } if reason.contains("2 of 2 used"))
     );
+    let stored: (i64, i64) = f
+        .store
+        .call(|db| {
+            db.query_row(
+                "SELECT count(*) FILTER (WHERE kind = 'retry' AND due IS NOT NULL),
+                count(*) FILTER (WHERE kind = 'failed' AND due IS NULL)
+         FROM activity WHERE read_failure = 'pr_network' AND run_id IS NULL",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+        })
+        .await
+        .unwrap();
+    assert_eq!(stored, (2, 1));
     assert!(crate::notify::decide(JobOrigin::Automatic, &final_result, "o/r#1").is_some());
     assert!(f.store.next_runnable_job(i64::MAX).await.unwrap().is_none());
     assert_eq!(

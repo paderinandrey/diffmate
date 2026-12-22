@@ -87,12 +87,14 @@ async fn alongside<G: Git, H: Gh, A: Agent>(
             }
             _ = signals.next(StopReason::Shutdown) => {
                 drop(service);
-                let job_id = queued.job.job_id;
-                crate::review::signals::request_stop(&stop, store, job_id, StopReason::Shutdown)
-                    .await;
                 break match review_result {
-                    Some(result) => result,
-                    None => review.await,
+                    Some(result) => {
+                        stop.send_replace(true);
+                        result
+                    }
+                    None => crate::review::signals::finish_stopping(
+                        &stop, review, store, queued.job.job_id, StopReason::Shutdown,
+                    ).await,
                 };
             }
             outcome = &mut service => {

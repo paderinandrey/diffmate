@@ -45,11 +45,28 @@ pub(crate) async fn until_done<F: Future>(
         output = &mut job => return Ok(output),
         reason = signals.next(interrupt) => reason,
     };
-    request_stop(&stop, store, job_id, reason).await;
-    Ok(job.await)
+    Ok(finish_stopping(&stop, job, store, job_id, reason).await)
 }
 
-pub(crate) async fn request_stop(
+pub(crate) async fn finish_stopping<F: Future>(
+    stop: &watch::Sender<bool>,
+    job: F,
+    store: &Store,
+    job_id: JobId,
+    reason: StopReason,
+) -> F::Output {
+    let mut job = pin!(job);
+    tokio::select! {
+        biased;
+        () = request_stop(stop, store, job_id, reason) => job.await,
+        output = &mut job => {
+            stop.send_replace(true);
+            output
+        }
+    }
+}
+
+async fn request_stop(
     stop: &watch::Sender<bool>,
     store: &Store,
     job_id: JobId,

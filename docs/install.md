@@ -141,10 +141,11 @@ responses follow the same rule. A failed lookup starts no model call
 and leaves the runner free for other jobs.
 
 By default, the first retry waits one minute and the second waits five
-minutes. Further retries, if enabled, wait five minutes each. Set
-`max_retries = 0` at the top of the configuration to disable retries.
-This setting also controls existing automatic run retries. The attempts
-share one budget per head, even across restarts.
+minutes. Further retries, if enabled, wait five minutes each. Lookups
+and automatic runs share one retry budget per head. Set `max_retries = 0`
+at the top of the configuration to disable retries for new budgets.
+Restarting with a different value preserves each saved budget and the
+time of its next attempt.
 
 Each attempt checks eligibility again. A new head gets its own debounce
 and budget. A discarded or closed PR stops, and a draft waits until ready.
@@ -514,8 +515,8 @@ still update the thread between them.
 ## Update
 
 Close older `tui` and `review` processes before restarting `watch` with
-the new binary. The first command that opens a v10 database for writing
-saves `diffmate.db.v10-backup` beside it before migrating to v11. Older
+the new binary. The first command that opens a v11 database for writing
+saves `diffmate.db.v11-backup` beside it before migrating to v12. Older
 versions get a backup with their original version number. Runs from before v9
 retain Grok as the reviewer with the CLI default model. The
 `status` and `doctor` commands do not migrate the database.

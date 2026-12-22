@@ -6,7 +6,7 @@ use crate::error::Error;
 use rusqlite::{Connection, TransactionBehavior};
 use std::path::Path;
 
-pub(crate) const SCHEMA_VERSION: i64 = 11;
+pub(crate) const SCHEMA_VERSION: i64 = 12;
 
 pub(super) fn run(conn: &mut Connection, db: &Path) -> Result<(), Error> {
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -20,7 +20,7 @@ pub(super) fn run(conn: &mut Connection, db: &Path) -> Result<(), Error> {
             backup::create(db, 1)?;
             tx.execute_batch(include_str!("migrate_v2.sql"))?;
         }
-        2..=10 => backup::create(db, version)?,
+        2..=11 => backup::create(db, version)?,
         SCHEMA_VERSION => return Ok(()),
         newer => return Err(Error::SchemaVersion(newer)),
     }
@@ -49,7 +49,10 @@ pub(super) fn run(conn: &mut Connection, db: &Path) -> Result<(), Error> {
         tx.execute_batch(include_str!("migrate_v10.sql"))?;
         tx.execute(include_str!("activity/history.sql"), [500])?;
     }
-    tx.execute_batch(include_str!("migrate_v11.sql"))?;
+    if version < 11 {
+        tx.execute_batch(include_str!("migrate_v11.sql"))?;
+    }
+    tx.execute_batch(include_str!("migrate_v12.sql"))?;
     tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
     Ok(tx.commit()?)
 }

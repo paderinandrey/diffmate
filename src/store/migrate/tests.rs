@@ -28,14 +28,14 @@ async fn fresh_and_upgraded_schemas_match() {
 
 #[tokio::test]
 async fn newer_version_is_refused_and_left_alone() {
-    let (_tmp, paths) = fixture(12);
+    let (_tmp, paths) = fixture(13);
     let before = fs::read(paths.db()).unwrap();
     assert!(matches!(
         Store::open(&paths).await,
-        Err(Error::SchemaVersion(12))
+        Err(Error::SchemaVersion(13))
     ));
     assert_eq!(fs::read(paths.db()).unwrap(), before);
-    assert_eq!(version(&Connection::open(paths.db()).unwrap()), 12);
+    assert_eq!(version(&Connection::open(paths.db()).unwrap()), 13);
     assert_eq!(fs::read_dir(paths.state_dir()).unwrap().count(), 1);
 }
 

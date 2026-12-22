@@ -1,5 +1,6 @@
 use super::{JobId, JobNext, JobOrigin, RetryState, Store, apply_job_next};
 use crate::{
+    cancel::StopReason,
     error::Error,
     gh::transient::ReadFailure,
     recovery::rules::{Failure, after_failure},
@@ -23,23 +24,29 @@ pub(super) fn state(conn: &Connection, job: JobId) -> rusqlite::Result<(JobOrigi
     )
 }
 
+pub(crate) enum ReadOutcome {
+    Finished,
+    Stopped(JobNext),
+    Lookup(JobNext),
+}
+
 impl Store {
     pub async fn resolve_read_failure(
         &self,
         job: JobId,
         failure: ReadFailure,
         max: u32,
-    ) -> Result<Option<JobNext>, Error> {
+    ) -> Result<ReadOutcome, Error> {
         self.call(move |conn| {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-            let active: bool = tx.query_row(
-                "SELECT state='running' AND kind='review' AND origin='automatic'
+            let (active, stop): (bool, Option<String>) = tx.query_row(
+                "SELECT state='running' AND kind='review' AND origin='automatic', stop_reason
                  FROM jobs WHERE id=?1",
                 [job],
-                |r| r.get(0),
+                |r| Ok((r.get(0)?, r.get(1)?)),
             )?;
             if !active {
-                return Ok(None);
+                return Ok(ReadOutcome::Finished);
             }
             let now = now_ms();
             if tx.execute(
@@ -49,13 +56,24 @@ impl Store {
             )? != 0
             {
                 tx.commit()?;
-                return Ok(None);
+                return Ok(ReadOutcome::Finished);
             }
             let (origin, budget) = state(&tx, job)?;
-            let next = after_failure(origin, &Failure::TransientRead(failure), budget, max, now);
+            let stop = stop.as_deref().and_then(StopReason::parse);
+            let cause = if stop.is_some() {
+                Failure::from_stop(stop)
+            } else {
+                Failure::TransientRead(failure)
+            };
+            let next = after_failure(origin, &cause, budget, max, now);
             let next = apply_job_next(&tx, job, next, now)?;
+            if stop.is_some() {
+                tx.commit()?;
+                return Ok(ReadOutcome::Stopped(next));
+            }
             let changed = tx.execute(
-                "UPDATE activity SET kind=?1,run_id=NULL
+                "UPDATE activity SET kind=CASE WHEN due IS NULL THEN 'failed' ELSE 'retry' END,
+                 read_failure=?1, run_id=NULL
                  WHERE id=(SELECT max(id) FROM activity) AND job_id=?2 AND at=?3
                  AND kind IN ('retry','queued','failed')",
                 params![failure.code, job, now],
@@ -64,7 +82,7 @@ impl Store {
                 return Err(rusqlite::Error::QueryReturnedNoRows);
             }
             tx.commit()?;
-            Ok(Some(next))
+            Ok(ReadOutcome::Lookup(next))
         })
         .await
     }
