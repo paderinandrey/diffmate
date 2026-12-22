@@ -76,6 +76,7 @@ impl Gh for Fake {
             base_ref: String::new(),
             head_ref: String::new(),
             head_sha: self.next_head(),
+            base_sha: None,
             is_cross_repository: false,
             state: String::new(),
             is_draft: false,

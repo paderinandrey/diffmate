@@ -1,7 +1,7 @@
 use crate::error::Error;
 use serde::Deserialize;
 
-pub(super) const FIELDS: &str = "number,url,title,body,author,baseRefName,headRefName,headRefOid,isCrossRepository,state,isDraft";
+pub(super) const FIELDS: &str = "number,url,title,body,author,baseRefName,baseRefOid,headRefName,headRefOid,isCrossRepository,state,isDraft";
 
 pub(crate) struct PrMeta {
     pub number: u64,
@@ -10,6 +10,7 @@ pub(crate) struct PrMeta {
     pub body: String,
     pub author: String,
     pub base_ref: String,
+    pub base_sha: Option<String>,
     pub head_ref: String,
     pub head_sha: String,
     pub is_cross_repository: bool,
@@ -18,6 +19,10 @@ pub(crate) struct PrMeta {
 }
 
 impl PrMeta {
+    pub fn merged(&self) -> bool {
+        self.state.eq_ignore_ascii_case("merged")
+    }
+
     pub fn verify_target(&self, expected: &crate::pr_url::PrRef) -> Result<(), Error> {
         let pr = crate::pr_url::parse(&self.url)?;
         if pr != *expected || self.number != pr.number {
@@ -41,6 +46,7 @@ struct Raw {
     body: Option<String>,
     author: Option<Author>,
     base_ref_name: String,
+    base_ref_oid: Option<String>,
     head_ref_name: String,
     head_ref_oid: String,
     is_cross_repository: bool,
@@ -58,6 +64,7 @@ impl From<Raw> for PrMeta {
             body: raw.body.unwrap_or_default(),
             author: raw.author.map_or_else(|| "unknown".into(), |a| a.login),
             base_ref: raw.base_ref_name,
+            base_sha: raw.base_ref_oid,
             head_ref: raw.head_ref_name,
             head_sha: raw.head_ref_oid,
             is_cross_repository: raw.is_cross_repository,

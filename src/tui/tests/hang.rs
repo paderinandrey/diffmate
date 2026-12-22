@@ -29,6 +29,7 @@ impl Gh for Hang {
                 base_ref: String::new(),
                 head_ref: String::new(),
                 head_sha: HEAD.to_string(),
+                base_sha: None,
                 is_cross_repository: false,
                 state: String::new(),
                 is_draft: false,

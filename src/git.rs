@@ -50,6 +50,14 @@ pub(crate) trait Git {
         number: u64,
         base_ref: &str,
     ) -> impl Future<Output = Result<(), Error>> + Send;
+    fn fetch_merged(
+        &self,
+        _repo: &Path,
+        _number: u64,
+        _base: &str,
+    ) -> impl Future<Output = Result<(), Error>> + Send {
+        std::future::ready(Err(Error::Merged("historical fetch unavailable")))
+    }
     fn delete_pull_refs(
         &self,
         repo: &Path,

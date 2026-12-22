@@ -33,6 +33,7 @@ impl Gh for FakeGh {
             base_ref: "new-main".into(),
             head_ref: "branch".into(),
             head_sha: self.head.into(),
+            base_sha: None,
             is_cross_repository: false,
             state: self.state.into(),
             is_draft: self.draft,

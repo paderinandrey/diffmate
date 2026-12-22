@@ -77,6 +77,7 @@ pub(super) fn meta(pr: &PrRef) -> PrMeta {
         base_ref: String::new(),
         head_ref: String::new(),
         head_sha: "abc123".into(),
+        base_sha: None,
         is_cross_repository: false,
         state: String::new(),
         is_draft: false,

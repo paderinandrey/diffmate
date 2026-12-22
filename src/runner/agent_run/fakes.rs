@@ -36,6 +36,7 @@ impl Gh for FakeGh {
             base_ref: "main".into(),
             head_ref: "branch".into(),
             head_sha: "h".repeat(40),
+            base_sha: None,
             is_cross_repository: false,
             state: "OPEN".into(),
             is_draft: false,

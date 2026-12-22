@@ -39,6 +39,9 @@ pub(super) async fn prepare<G: Git, H: Gh, A>(
         .git
         .diff(&repo, &revision.merge_base_sha, &revision.head_sha)
         .await?;
+    if meta.merged() && diff.is_empty() {
+        return Err(Error::Merged("the original patch is empty"));
+    }
     let inputs = ContextInputs {
         dir: &context_dir,
         pr,

@@ -56,6 +56,7 @@ impl Gh for Script {
                 base_ref: String::new(),
                 head_ref: String::new(),
                 head_sha,
+                base_sha: None,
                 is_cross_repository: false,
                 state: String::new(),
                 is_draft: false,

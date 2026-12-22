@@ -82,7 +82,12 @@ pub(crate) async fn execute_review_job<G: Git, H: Gh, A: Agent>(
             };
             if !started.force {
                 match store
-                    .succeeded_run_for_head(job.target_id, &revision.head_sha, &choice)
+                    .succeeded_run_for_head(
+                        job.target_id,
+                        &revision.head_sha,
+                        &choice,
+                        meta.merged().then_some(revision.merge_base_sha.as_str()),
+                    )
                     .await
                 {
                     Ok(Some(run)) => return result::reuse(store, job, run).await,

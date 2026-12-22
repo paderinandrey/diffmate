@@ -63,6 +63,20 @@ impl Git for GitCli {
         GitCli::run(command).await
     }
 
+    async fn fetch_merged(&self, repo: &Path, number: u64, base: &str) -> Result<(), Error> {
+        if base.len() != 40 || !base.bytes().all(|c| c.is_ascii_hexdigit()) {
+            return Err(Error::Merged("invalid historical base SHA"));
+        }
+        let helper = "credential.helper=!gh auth git-credential";
+        let mut command = self.command(Some(repo), ["-c", "credential.helper=", "-c", helper]);
+        command.args(["fetch", "--no-tags", "--no-recurse-submodules", "origin"]);
+        command.arg(format!(
+            "+refs/pull/{number}/head:refs/diffmate/pull/{number}/head"
+        ));
+        command.arg(format!("+{base}:refs/diffmate/pull/{number}/base"));
+        GitCli::run(command).await
+    }
+
     async fn delete_pull_refs(&self, repo: &Path, number: u64) -> Result<(), Error> {
         if !tokio::fs::try_exists(repo)
             .await

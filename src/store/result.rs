@@ -36,14 +36,19 @@ impl Store {
         target: TargetId,
         head: &str,
         choice: &crate::runner::route::Choice,
+        merged_base: Option<&str>,
     ) -> Result<Option<RunId>, Error> {
         let (reviewer, model) = (choice.provider(), choice.model().to_owned());
         let head = head.to_string();
+        let merged_base = merged_base.map(str::to_owned);
         self.call(move |conn| {
             conn.query_row(
                 "SELECT id FROM runs WHERE target_id = ?1 AND head_sha = ?2
-                 AND reviewer = ?3 AND reviewer_model = ?4 AND state = 'succeeded' ORDER BY id DESC LIMIT 1",
-                params![target, head, reviewer, model],
+                 AND reviewer = ?3 AND reviewer_model = ?4 AND state = 'succeeded'
+                 AND (?5 IS NULL OR (merge_base_sha=?5 AND EXISTS(
+                     SELECT 1 FROM drafts WHERE drafts.run_id=runs.id AND length(review_patch)>0
+                 ))) ORDER BY id DESC LIMIT 1",
+                params![target, head, reviewer, model, merged_base],
                 |row| row.get(0),
             )
             .optional()

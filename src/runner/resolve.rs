@@ -10,6 +10,8 @@ use crate::store::jobs::{EnqueuedJob, StartedJob};
 use crate::store::poll::Admission;
 use crate::store::records::{JobOrigin, Revision};
 
+mod merged;
+
 #[cfg(test)]
 mod tests;
 
@@ -45,6 +47,10 @@ pub(super) async fn resolve<G: Git, H: Gh, A>(
             .admit_automatic(job, Admission::Ready)
             .await?
             .then_some((meta, revision)));
+    }
+    if meta.merged() {
+        let revision = merged::resolve(&deps.git, &repo, pr.number, &meta).await?;
+        return Ok(Some((meta, revision)));
     }
     deps.git.fetch_pr(&repo, pr.number, &meta.base_ref).await?;
     crash_point!("fetched");
