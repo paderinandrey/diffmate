@@ -317,12 +317,20 @@ The steps below are the `publish` job. The publication, with its ID, was created
 - When an automatic review gives up on a head, diffmate sends a macOS notification with the failure reason, and the queue view shows the failure.
 - At most one agent run at a time in the MVP.
 
+## Activity Log
+
+- Press `L` in the queue, a draft or the diff to open a read-only activity screen. `Esc` or `L` returns to the previous view. The log reads local state on the TUI's one-second refresh cycle and cannot start reviews, change decisions or send GitHub writes.
+- Show times in UTC and follow new events at the top. Preserve the visible event while scrolling back through retained history. Home resumes following.
+- Show the last successful GitHub poll and its direct request count, including zero. If a later poll fails, keep the success visible and show the latest failure time and category until the next successful poll. Keep these fields separate from the event limit.
+- Keep the 500 most recent review events in SQLite. Record a direct request once when it becomes visible, queue transitions, reviewer selection and reason, failures, retries with their scheduled time, and ready or reused drafts with a finding count. Distinguish manual jobs from automatic ones. Record changes in the same transaction as the state they describe.
+- Only store event metadata. Never copy PR text, model output, command output or credentials into the log. Removing old events must leave the underlying review data intact. On upgrade, seed the latest known state of recent jobs without inventing past poll times or request events.
+
 ## Commands
 
 - `diffmate review <pr-url> [--force] [--reviewer grok|codex|auto]`: review one PR now. Without `--force` an existing successful run for the same head SHA, reviewer and model is reused. Does not change tracking.
 - `diffmate status`: list targets with tracking, latest run, draft freshness with the time of the last head check, and publication state.
 - `diffmate watch`: poll and act as the runner in the background.
-- `diffmate tui`: queue view, draft view, decisions, edit in `$EDITOR`, publish, reconcile, abandon an `unknown` publication, discard a target.
+- `diffmate tui`: queue view, Activity Log, draft view, decisions, edit in `$EDITOR`, publish, reconcile, abandon an `unknown` publication, discard a target.
 - `diffmate doctor`: check `gh` auth, the selected CLI versions and flags, storage paths, the runner lock, and the SQLite schema version. Report a recorded Cursor rejection of native schema output without sending a model prompt.
 
 ## Configuration

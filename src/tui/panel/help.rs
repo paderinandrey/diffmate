@@ -12,6 +12,7 @@ impl Panel {
                     "Enter               Open its draft",
                     "/                   Search by repo or PR number",
                     "Home / End          First or last item",
+                    "L                   Activity Log from queue, draft or diff",
                     "o                   Open PR in browser",
                     "n                   Queue a review",
                     "x                   Discard target",

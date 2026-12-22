@@ -97,6 +97,7 @@ impl Store {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
             tracking::apply(&tx, &seen, &absent, now_ms)?;
             schedule::apply(&tx, &seen, &absent, now_ms, debounce_ms, pid, started)?;
+            super::activity::poll::success(&tx, now_ms, seen.len())?;
             tx.commit()
         })
         .await

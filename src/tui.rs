@@ -164,6 +164,9 @@ async fn service<H: crate::gh::Gh, G: crate::git::Git>(
     store: &Store,
     mode: &post::Mode<'_, H, G>,
 ) -> Result<(), Error> {
+    if let Some(panel) = session.panel.as_mut().filter(|panel| panel.is_activity()) {
+        panel.update_activity(store.activity().await?);
+    }
     if matches!(mode, post::Mode::Off) {
         return Ok(());
     }
@@ -240,6 +243,7 @@ async fn apply<H: crate::gh::Gh, G: crate::git::Git>(
             session.ask_discard();
             Ok(false)
         }
+        keys::Command::Activity => activity_log(session, store).await,
         keys::Command::History => thread_history(session, store).await,
         keys::Command::OpenPr => {
             session.open_pull().await?;
@@ -281,6 +285,13 @@ async fn apply<H: crate::gh::Gh, G: crate::git::Git>(
         }
         keys::Command::Ignored => Ok(false),
     }
+}
+
+async fn activity_log(session: &mut Session, store: &Store) -> Result<bool, Error> {
+    let events = store.activity().await?;
+    session.panel = Some(panel::Panel::activity(events, session.skin));
+    session.panel_generation += 1;
+    Ok(false)
 }
 
 async fn thread_history(session: &mut Session, store: &Store) -> Result<bool, Error> {

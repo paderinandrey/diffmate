@@ -57,6 +57,24 @@ async fn show(store: &Store, codes: &[KeyCode], width: u16) -> String {
 }
 
 #[tokio::test]
+async fn activity_log_returns_to_the_same_diff_without_publishing() {
+    let (_tmp, store) = open().await;
+    sample(&store).await;
+    let steps = [Enter, Tab, Char('.')];
+    let before = show(&store, &steps, 110).await;
+    let mut keys = steps.to_vec();
+    keys.extend([Char('L'), Char('R'), Char('X'), Char('n'), Enter]);
+    let log = show(&store, &keys, 110).await;
+    assert!(log.contains("Activity Log"), "{log}");
+    keys.push(KeyCode::Esc);
+    assert_eq!(show(&store, &keys, 110).await, before);
+    assert_eq!(
+        super::queue::count(&store, "SELECT count(*) FROM thread_actions").await,
+        0
+    );
+}
+
+#[tokio::test]
 async fn wide_view_aligns_the_list_and_patch_narrow_view_switches_panes() {
     let (_tmp, store) = open().await;
     sample(&store).await;

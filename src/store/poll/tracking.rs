@@ -31,7 +31,7 @@ pub(super) fn apply(
 ) -> rusqlite::Result<()> {
     for observation in seen {
         let row = &observation.value;
-        see(tx, &row.pr, now)?;
+        see(tx, &row.pr, now, row.is_draft)?;
     }
     for observation in absent {
         let (pr, kind) = &observation.value;
@@ -50,15 +50,18 @@ pub(super) fn target_id(tx: &Transaction, pr: &PrRef) -> rusqlite::Result<Option
     .optional()
 }
 
-fn see(tx: &Transaction, pr: &PrRef, now: i64) -> rusqlite::Result<()> {
+fn see(tx: &Transaction, pr: &PrRef, now: i64, draft: bool) -> rusqlite::Result<()> {
     let id = upsert(tx, pr, now)?;
     crate::store::targets::clear_ref_cleanup(tx, id)?;
-    tx.execute(
+    let changed = tx.execute(
         "UPDATE targets SET tracking = 'tracked', request_seen = 1
          WHERE id = ?1 AND request_seen = 0",
         [id],
-    )
-    .map(drop)
+    )?;
+    if changed == 1 {
+        crate::store::activity::poll::request(tx, id, now, draft)?;
+    }
+    Ok(())
 }
 
 fn miss(tx: &Transaction, pr: &PrRef, kind: &Absent, now: i64) -> rusqlite::Result<()> {

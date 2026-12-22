@@ -40,6 +40,13 @@ impl<'a, H: Gh> Schedule<'a, H> {
         )
         .await
         {
+            if let Err(failure) = self
+                .store
+                .record_poll_error(&error, crate::store::now_ms())
+                .await
+            {
+                crate::watch::events::print(&format!("could not record poll failure: {failure}"));
+            }
             crate::watch::events::print(&format!("poll failed: {error}"));
         }
         self.last = Some(Instant::now());
