@@ -47,7 +47,7 @@ v1.0 SPEC shipped on 2026-11-14. Five phases, 43 plans. The review agent is the 
 
 ## Next Milestone Goals
 
-The [roadmap](ROADMAP.md) continues with large reviews and comparisons across runs.
+The [Activity Log](ROADMAP.md#activity-log) comes next, followed by large reviews and comparisons across runs.
 
 ### Out of Scope
 

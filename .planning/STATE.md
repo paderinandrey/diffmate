@@ -2,12 +2,12 @@
 gsd_state_version: "1.0"
 milestone: v1.2
 milestone_name: Files and discussions
-status: Awaiting review
-stopped_at: Phase 12 verified locally
-last_updated: "2026-12-21T20:05:57Z"
+status: Planning
+stopped_at: Phase 12 deployed
+last_updated: "2026-12-22T05:05:58Z"
 last_activity: 2026-12-22
-last_activity_desc: Verified optional Codex routing locally with synthetic data
-state_head: c9b59d46b199b7720f642faeabcd79f0471fe125
+last_activity_desc: Scheduled the Activity Log before large reviews
+state_head: f60564e1c264d8f907c60be54a9885ede56de4ca
 progress:
   total_phases: 6
   completed_phases: 6
@@ -24,14 +24,14 @@ current_phase: 12
 See: .planning/PROJECT.md (updated 2026-12-22)
 
 **Core value:** Every PR where my review is directly requested gets an honest, ready-to-read draft without manual steps, and nothing reaches GitHub under my name until I act.
-**Current focus:** v1.2 Files and discussions.
+**Current focus:** [Activity Log](ROADMAP.md#activity-log).
 **Source of truth:** SPEC.md wins over every file under .planning/
 
 ## Current Position
 
 Phase: 12, Codex and reviewer selection
 Plan: [12-01](phases/12-reviewer-routing/12-01-PLAN.md)
-Status: [Verified locally](phases/12-reviewer-routing/12-01-SUMMARY.md). Deployment pending.
+Status: [Verified and deployed](phases/12-reviewer-routing/12-01-SUMMARY.md).
 Last activity: 2026-12-22
 
 ## Performance Metrics
@@ -192,10 +192,10 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-21T20:05:57Z
-Stopped at: Phase 12 verified locally
-Resume file: .planning/phases/12-reviewer-routing/12-01-SUMMARY.md
+Last session: 2026-12-22T05:05:58Z
+Stopped at: Phase 12 deployed
+Resume file: .planning/ROADMAP.md
 
 ## Operator Next Steps
 
-- Keep the installed watcher on Grok until the owner selects a model and repositories for Codex.
+- Decide how to open the Activity Log, which events to retain and for how long.
