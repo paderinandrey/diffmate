@@ -119,6 +119,38 @@ async fn version_six_preserves_older_drafts_without_fabricating_a_patch() {
 }
 
 #[tokio::test]
+async fn v9_activity_log_seeds_one_record_per_job_without_fabricating_poll_health() {
+    let (_tmp, paths) = tokio::task::spawn_blocking(|| {
+        let (tmp, paths) = version_four(&format!("{DRAFT}{FINDINGS}"));
+        let conn = Connection::open(paths.db()).unwrap();
+        for sql in [
+            include_str!("../../migrate_v5.sql"),
+            include_str!("../../migrate_v6.sql"),
+            include_str!("../../migrate_v7.sql"),
+            include_str!("../../migrate_v8.sql"),
+            include_str!("../../migrate_v9.sql"),
+        ] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.pragma_update(None, "user_version", 9).unwrap();
+        (tmp, paths)
+    })
+    .await
+    .unwrap();
+    for _ in 0..2 {
+        let store = Store::open(&paths).await.unwrap();
+        let log = store.activity().await.unwrap();
+        assert_eq!(log.events.len(), 1);
+        assert!(log.success.is_none() && log.error.is_none());
+        assert_eq!(log.events[0].kind, crate::store::activity::Kind::Ready);
+        assert_eq!(log.events[0].detail, "2 findings");
+    }
+    tokio::task::spawn_blocking(move || assert!(backed_up(&paths, 9)))
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
 async fn v8_upgrade_preserves_drafts_and_identifies_historical_grok_runs() {
     let (_tmp, paths) = tokio::task::spawn_blocking(|| {
         let (tmp, paths) = version_four(DRAFT);

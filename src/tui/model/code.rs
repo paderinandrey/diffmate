@@ -35,7 +35,7 @@ impl Session {
             }
             return false;
         };
-        if matches!(key, Char('G' | 'H')) {
+        if matches!(key, Char('G' | 'H' | 'L')) {
             return false;
         }
         if view.in_tree() || key == Char('f') {

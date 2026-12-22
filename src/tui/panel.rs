@@ -1,3 +1,4 @@
+mod activity;
 mod content;
 mod help;
 mod view;
@@ -6,6 +7,7 @@ use super::{draw, style::Skin};
 use ratatui::{crossterm::event::KeyCode, style::Style, text::Line};
 
 enum Kind {
+    Activity(Box<activity::Feed>),
     Help,
     Preview,
     History(String),
@@ -92,6 +94,10 @@ impl Panel {
             || (matches!(self.kind, Kind::History(_)) && code == KeyCode::Char('H'))
         {
             return true;
+        }
+        if let Kind::Activity(feed) = &mut self.kind {
+            feed.scroll(code, width, height);
+            return code == KeyCode::Char('L');
         }
         let limit = self.rows(width).count().saturating_sub(height);
         let page = height.saturating_sub(1).max(1);

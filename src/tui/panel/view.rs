@@ -10,6 +10,9 @@ impl Panel {
         mut area: Rect,
         session: &Session,
     ) -> draw::Window {
+        if let super::Kind::Activity(feed) = &self.kind {
+            return feed.screen(frame, area, session.watching);
+        }
         let skin = session.skin;
         let p = skin.colors;
         if area.height >= 2 {

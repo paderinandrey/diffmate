@@ -264,6 +264,30 @@ Esc returns to the draft. Once all decisions are made, `a` approves,
 `r` requests changes and `c` comments. On a current draft these keys
 start publication immediately. A stale draft still requires confirmation.
 
+## Activity Log
+
+Press `L` in the queue, draft or diff to follow reviews without opening a
+second terminal. Press `Esc` or `L` again to return. Review and publication
+shortcuts are inactive in this view.
+
+- The header shows whether `watch` holds the runner lock, the time of the
+  last successful GitHub search and the number of direct requests. If a
+  later poll failed, its error stays visible until the next success.
+- Newest events appear first. Use the arrows, `j` and `k` or Page Up and
+  Page Down to scroll. End jumps to the oldest event. Home resumes
+  following new events. All times are UTC.
+- A direct request can wait for the PR to leave draft or for the next
+  scheduled run. The log shows the chosen reviewer, selection reason,
+  finding count, failure category and retry time when available.
+  A manual review appears here too. Opening your own PR or adding its
+  repository to the Codex list does not create a direct review request.
+
+The screen refreshes from SQLite every second. GitHub polling keeps its
+own schedule. The last 500 review events survive restarts. Earlier jobs
+start with one entry per job on upgrade. Polling history starts with the
+first check by the updated watcher. View the actual draft for its findings
+and limitations. No diff or review text is copied into the log.
+
 ## Interactive review
 
 New reviews keep the exact patch sent to the agent, up to 1 MiB plus the
@@ -425,10 +449,10 @@ still update the thread between them.
 ## Update
 
 Close older `tui` and `review` processes before restarting `watch` with
-the new binary. The first command that opens a v8 database for writing
-saves `diffmate.db.v8-backup` beside it before migrating to v9. Older
-versions get a backup with their original version number. Existing runs
-are recorded as Grok with the CLI default model. The
+the new binary. The first command that opens a v9 database for writing
+saves `diffmate.db.v9-backup` beside it before migrating to v10. Older
+versions get a backup with their original version number. Runs from before v9
+retain Grok as the reviewer with the CLI default model. The
 `status` and `doctor` commands do not migrate the database.
 
 A second bootstrap is not how a new binary is picked up. Copy the binary

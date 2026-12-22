@@ -37,7 +37,7 @@ Every PR where my review is directly requested gets an honest, ready-to-read dra
 
 ### Active
 
-[Codex and reviewer selection](phases/12-reviewer-routing/12-01-SUMMARY.md) supports manual overrides and opt-in routing.
+[Activity Log](phases/12.1-activity-log/12.1-01-SUMMARY.md) shows poll health and recent review events in the TUI.
 
 ## Current State
 
@@ -47,7 +47,7 @@ v1.0 SPEC shipped on 2026-11-14. Five phases, 43 plans. The review agent is the 
 
 ## Next Milestone Goals
 
-The [Activity Log](ROADMAP.md#activity-log) comes next, followed by large reviews and comparisons across runs.
+The [roadmap](ROADMAP.md#milestones) continues with diff search, viewed files and comparisons across revisions.
 
 ### Out of Scope
 

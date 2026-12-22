@@ -14,10 +14,10 @@ fn arrows(skin: Skin) -> &'static str {
 
 pub(super) fn queue(skin: Skin, session: &Session) -> String {
     if session.rows.is_empty() {
-        return " ? help   q quit".into();
+        return " L activity   ? help   q quit".into();
     }
     let mut keys = format!(
-        " {} select   Enter draft   / search   o GitHub   H history   n re-run   x discard",
+        " {} select   Enter draft   / search   L activity   o GitHub   H history   n re-run   x discard",
         arrows(skin)
     );
     if session
@@ -76,7 +76,7 @@ pub(super) fn draft(session: &Session, draft: &DraftView, focus: usize) -> Strin
             "i include limit   "
         });
     }
-    keys.push_str("p preview   H history   ? help   Esc back");
+    keys.push_str("p preview   H history   L activity   ? help   Esc back");
     if !remaining {
         keys.push_str("\n a approve   r request changes   c comment");
     }

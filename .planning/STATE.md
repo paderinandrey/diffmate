@@ -2,19 +2,19 @@
 gsd_state_version: "1.0"
 milestone: v1.2
 milestone_name: Files and discussions
-status: Planning
-stopped_at: Phase 12 deployed
-last_updated: "2026-12-22T05:05:58Z"
+status: Awaiting review
+stopped_at: Phase 12.1 verified locally
+last_updated: "2026-12-22T05:43:33Z"
 last_activity: 2026-12-22
-last_activity_desc: Scheduled the Activity Log before large reviews
-state_head: f60564e1c264d8f907c60be54a9885ede56de4ca
+last_activity_desc: Verified the Activity Log in the TUI and rehearsed the v10 migration
+state_head: 6756bc7d9606466a7bdc0fff8f7d8fbd8c7d0e57
 progress:
-  total_phases: 6
-  completed_phases: 6
-  total_plans: 6
-  completed_plans: 6
+  total_phases: 7
+  completed_phases: 7
+  total_plans: 7
+  completed_plans: 7
   percent: 100
-current_phase: 12
+current_phase: "12.1"
 ---
 
 # Project State
@@ -29,15 +29,15 @@ See: .planning/PROJECT.md (updated 2026-12-22)
 
 ## Current Position
 
-Phase: 12, Codex and reviewer selection
-Plan: [12-01](phases/12-reviewer-routing/12-01-PLAN.md)
-Status: [Verified and deployed](phases/12-reviewer-routing/12-01-SUMMARY.md).
+Phase: 12.1, Activity Log
+Plan: [12.1-01](phases/12.1-activity-log/12.1-01-PLAN.md)
+Status: [Verified locally](phases/12.1-activity-log/12.1-01-SUMMARY.md).
 Last activity: 2026-12-22
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 50
+- Total plans completed: 51
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -57,6 +57,7 @@ Last activity: 2026-12-22
 | 10 | 1 | - | - |
 | 11 | 1 | - | - |
 | 12 | 1 | - | - |
+| 12.1 | 1 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -192,10 +193,10 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-22T05:05:58Z
-Stopped at: Phase 12 deployed
-Resume file: .planning/ROADMAP.md
+Last session: 2026-12-22T05:43:33Z
+Stopped at: Phase 12.1 verified locally
+Resume file: .planning/phases/12.1-activity-log/12.1-01-SUMMARY.md
 
 ## Operator Next Steps
 
-- Decide how to open the Activity Log, which events to retain and for how long.
+- Plan diff search as the first large-review feature.

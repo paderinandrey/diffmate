@@ -1,4 +1,5 @@
 mod actions;
+mod activity;
 mod appearance;
 mod cancel;
 mod confirm_draft;

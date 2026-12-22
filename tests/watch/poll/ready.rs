@@ -26,6 +26,21 @@ fn a_ready_request_becomes_one_automatic_run() {
         1
     );
     assert_eq!(count(&db, "SELECT count(*) FROM jobs"), 1);
+    let events: String = db
+        .query_row(
+            "SELECT group_concat(kind,',') FROM (SELECT kind FROM activity ORDER BY id)",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(events, "requested,queued,preparing,started,ready");
+    assert_eq!(
+        count(
+            &db,
+            "SELECT requests FROM poll_health WHERE success_at IS NOT NULL"
+        ),
+        1
+    );
     assert_eq!(
         count(
             &db,
@@ -65,6 +80,13 @@ fn a_failed_search_does_not_change_request_seen() {
     assert_eq!(rest.matches("poll failed:").count(), 0, "{lines}{rest}");
     let db = database(&sandbox);
     assert_eq!(count(&db, "SELECT request_seen FROM targets"), 1);
+    assert_eq!(
+        count(
+            &db,
+            "SELECT count(*) FROM poll_health WHERE error_at IS NOT NULL AND error='GitHub search failed'"
+        ),
+        1
+    );
     assert_eq!(
         count(
             &db,
