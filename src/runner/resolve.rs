@@ -10,6 +10,8 @@ use crate::store::jobs::{EnqueuedJob, StartedJob};
 use crate::store::poll::Admission;
 use crate::store::records::{JobOrigin, Revision};
 
+mod merged;
+
 #[cfg(test)]
 mod tests;
 
@@ -21,9 +23,25 @@ pub(super) async fn resolve<G: Git, H: Gh, A>(
     job: &EnqueuedJob,
     started: &StartedJob,
 ) -> Result<Option<(PrMeta, Revision)>, Error> {
-    let meta = crate::gh::verified_view(&deps.gh, pr).await?;
     let automatic = started.origin == JobOrigin::Automatic;
+    let owner = started.own_author.as_deref().filter(|_| automatic);
+    let enabled = deps.settings.review.tracks_own(pr);
+    if owner.is_some() && !enabled && store.revoke_own_job(job).await? {
+        return Ok(None);
+    }
+    let meta = crate::gh::verified_view(&deps.gh, pr).await?;
     let closed = super::run::closed(&meta.state);
+    if let Some(expected) = owner
+        && enabled
+        && !closed
+    {
+        let login = crate::gh::read_with_timeout("api user", deps.gh.current_login()).await?;
+        if (!expected.eq_ignore_ascii_case(&login) || !meta.is_owned_open(&login))
+            && store.revoke_own_job(job).await?
+        {
+            return Ok(None);
+        }
+    }
     store
         .observe_review_head(job.target_id, &meta.head_sha, closed)
         .await?;
@@ -45,6 +63,10 @@ pub(super) async fn resolve<G: Git, H: Gh, A>(
             .admit_automatic(job, Admission::Ready)
             .await?
             .then_some((meta, revision)));
+    }
+    if meta.merged() {
+        let revision = merged::resolve(&deps.git, &repo, pr.number, &meta).await?;
+        return Ok(Some((meta, revision)));
     }
     deps.git.fetch_pr(&repo, pr.number, &meta.base_ref).await?;
     crash_point!("fetched");

@@ -32,6 +32,8 @@ fn details(row: &Row<'_>) -> Result<(Kind, String)> {
     let at = row.get::<_, Option<i64>>("due")?.map(time);
     let kind: String = row.get("kind")?;
     Ok(match kind.as_str() {
+        "own" => (Kind::Own, "Own pull request".into()),
+        "own_draft" => (Kind::Own, "Own draft, waiting for ready".into()),
         "requested" => (Kind::Requested, "Direct review request".into()),
         "draft_request" => (Kind::Requested, "Draft PR, waiting for ready".into()),
         "queued" => (

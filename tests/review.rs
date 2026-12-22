@@ -1,3 +1,5 @@
+#[path = "review/merged.rs"]
+mod merged;
 mod support;
 mod tracer;
 

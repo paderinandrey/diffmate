@@ -4,14 +4,14 @@ diffmate prepares a draft code review for every pull request where I am a reques
 
 ## Goals
 
-- A PR where my review is requested gets reviewed by an agent without manual steps.
+- A PR where my review is requested gets reviewed by an agent without manual steps. I can also opt into automatic reviews of my own PRs in selected repositories.
 - The result is a draft. Nothing reaches GitHub under my name until I act.
 - The draft always says which commit it describes, and says so loudly when the PR has moved on.
 
 ## Non-goals
 
-- Automatically reviewing PRs nobody asked me to review. A manual run on any PR I can read is allowed, but it does not start tracking.
-- Review requests made to a team I belong to. Only direct requests are handled in the MVP.
+- Automatically reviewing PRs without a direct request or explicit opt-in for my own PRs. A manual run by itself does not start tracking.
+- Review requests made to a team I belong to. Team requests alone never start tracking.
 - Running the code under review (tests, builds, scripts, hooks). The agent is read-only.
 - Submitting, approving, or requesting changes without my explicit action.
 - A team bot. diffmate acts as me, on my machine, with my `gh` credentials.
@@ -23,7 +23,7 @@ diffmate prepares a draft code review for every pull request where I am a reques
 - **Target:** a pull request, identified by `owner/repo#number`. Created by a manual run or by a direct review request.
 - **Tracking:** whether `watch` reviews new heads of a target automatically. Separate from how the target was created.
 - **Request seen:** whether the last successful poll found my direct review request on the target. Used to detect a re-request. A failed poll does not change it.
-- **Revision:** what a run reviewed: head SHA and merge-base SHA, plus the base tip SHA as metadata. The merge-base is computed between the PR head and the base tip, which matches the three-dot diff GitHub shows.
+- **Revision:** what a run reviewed: head SHA and merge-base SHA, plus the base tip SHA as metadata. The merge-base is computed between the PR head and the applicable base tip. For a merged PR the tip is the historical base SHA from GitHub.
 - **Run:** one agent review of one revision. A target has many runs over time. A new run never overwrites an earlier one.
 - **Draft:** the editable result of a successful run, stored in SQLite: findings, limitation, and future improvements. A successful run has exactly one draft. The agent's original output is kept unchanged next to my edits.
 - **Finding:** one issue reported by the agent, with a stable finding ID assigned by diffmate: `severity`, `path`, `line`, `side`, `title`, `body`, and an optional `previous_finding_id`. A finding with `line: null` has no diff anchor and goes into the review body, still naming its `path` when known.
@@ -41,7 +41,7 @@ diffmate prepares a draft code review for every pull request where I am a reques
 
 - Lifecycle: `open ⇄ closed`, `open → merged`, read from GitHub. A reopened PR returns to `open`.
 - Tracking: `untracked ⇄ tracked`.
-  - A direct review request makes the target tracked, whether it was created manually or not.
+  - A direct request or an eligible own PR makes the target tracked, subject to discard.
   - Tracking continues after my review request disappears (for example, after I submit a review).
   - Tracking stops when the PR is merged or closed, or when I discard the target.
   - A discarded target becomes tracked again only after a re-request: a successful poll without my request followed by a successful poll with it. A request that stays visible after the discard does not count. A removal and re-request that both happen between two polls are missed; this is an accepted MVP limitation.
@@ -209,7 +209,7 @@ Recovery runs every time a process becomes the runner, before it executes any jo
 All diffmate data lives in its own directories. My working copies are never used.
 
 - State: SQLite at `~/Library/Application Support/diffmate/diffmate.db`.
-- Repositories: one bare clone per repo at `~/Library/Application Support/diffmate/repos/<owner>/<repo>.git`, cloned from the PR's base repository. For each run diffmate fetches the PR head into `refs/diffmate/pull/<n>/head` and the base branch into `refs/diffmate/base/<branch>`, from that repository; this covers PRs from forks. The refs keep the objects safe from `git gc` while a target is open. A run works only from the SHAs recorded in its revision, so a later fetch that moves these refs does not change the input of a run in progress.
+- Repositories: one bare clone per repo at `~/Library/Application Support/diffmate/repos/<owner>/<repo>.git`, cloned from the PR's base repository. For each run diffmate fetches the PR head into `refs/diffmate/pull/<n>/head` and the base branch into `refs/diffmate/base/<branch>`, from that repository; this covers PRs from forks. For merged PRs the historical base is fetched by full object ID into `refs/diffmate/pull/<n>/base`. The refs keep the objects safe from `git gc` while a target is open. A run works only from the SHAs recorded in its revision, so a later fetch that moves these refs does not change the input of a run in progress.
 - Worktrees: detached at the head SHA, at `~/Library/Caches/diffmate/runs/<run-id>/worktree`.
 - Agent input files: `~/Library/Caches/diffmate/runs/<run-id>/context/`.
 - Cleanup: when a run finishes, the runner runs `git worktree remove --force` and deletes the run directory. During recovery it does the same for its own worktrees whose run is not `running`, then runs `git worktree prune`. The `refs/diffmate/pull/<n>/*` refs of merged and closed targets are deleted.
@@ -306,7 +306,7 @@ The steps below are the `publish` job. The publication, with its ID, was created
 
 ## Queue rules
 
-- Source: PRs where my review is requested directly, found with the GitHub search qualifier `user-review-requested:@me`. Such a PR becomes a tracked target, subject to the discard rule.
+- Sources are direct requests found with `user-review-requested:@me` and [opted-in own PRs](#own-pull-requests).
 - Only tracked targets are reviewed automatically.
 - Draft PRs are skipped until they are marked ready for review.
 - Automatic runs are deduplicated by head SHA. A base branch change alone never queues a run. A manual re-run recomputes the merge-base.
@@ -316,6 +316,19 @@ The steps below are the `publish` job. The publication, with its ID, was created
 - Each new head gets its own retry budget. The remaining budget and the time of the next attempt are stored in SQLite, so restarts do not reset them.
 - When an automatic review gives up on a head, diffmate sends a macOS notification with the failure reason, and the queue view shows the failure.
 - At most one agent run at a time in the MVP.
+
+## Own pull requests
+
+- In addition to direct requests, watch can discover open PRs authored by the authenticated GitHub user. Enable this only for repositories listed explicitly in `[review].own_repositories`. The list defaults to empty, accepts exact case-insensitive owner/repo names and is independent of permission to send code to Codex.
+- Include both existing and new open PRs. Verify the canonical PR and its author against the current GitHub login before enrollment and again before automatic execution, including retries. Removing a repository from the list or losing author eligibility stops own-only tracking and cancels pending automatic work. Never upgrade a manual review into tracking outside these rules.
+- Honor draft holds, debounce, retry budgets and per-head deduplication. Discarding an own PR prevents the ownership search from immediately adding it again. A direct review request takes precedence when sources overlap. Keep direct requests working even if the own-PR search fails.
+- Record own PR discovery separately from direct requests in Activity Log. Manual actions and publication rules stay unchanged.
+
+## Merged pull requests
+
+- A manual review of a merged PR uses the base SHA recorded by GitHub at merge time and the original PR head. Resolve the common ancestor against that historical base, even after the base branch advances or is deleted. Use this same revision for the diff, merge-base rules, reviewer selection and anchors.
+- Fail before calling an agent if the pinned commits are missing or inconsistent, the original range cannot be recovered or the merged diff is empty. Never report such a failure as a clean review.
+- A merged review may reuse a successful draft only for the same head, merge base, reviewer and model with a nonempty saved patch. Keep old drafts intact. Automatic discovery never starts reviews on closed or merged PRs.
 
 ## Activity Log
 
@@ -327,9 +340,9 @@ The steps below are the `publish` job. The publication, with its ID, was created
 
 ## Commands
 
-- `diffmate review <pr-url> [--force] [--reviewer grok|codex|auto]`: review one PR now. Without `--force` an existing successful run for the same head SHA, reviewer and model is reused. Does not change tracking.
+- `diffmate review <pr-url> [--force] [--reviewer grok|codex|auto]`: review one PR now. Without `--force` an existing successful run for the same head SHA, reviewer and model is reused, subject to the [merged PR checks](#merged-pull-requests). Does not change tracking.
 - `diffmate status`: list targets with tracking, latest run, draft freshness with the time of the last head check, and publication state.
-- `diffmate watch`: poll and act as the runner in the background.
+- `diffmate watch`: poll for direct requests and opted-in own PRs and act as the runner in the background.
 - `diffmate tui`: queue view, Activity Log, draft view, decisions, edit in `$EDITOR`, publish, reconcile, abandon an `unknown` publication, discard a target.
 - `diffmate doctor`: check `gh` auth, the selected CLI versions and flags, storage paths, the runner lock, and the SQLite schema version. Report a recorded Cursor rejection of native schema output without sending a model prompt.
 
@@ -396,7 +409,7 @@ Done when:
 - A PR stays tracked after I submit a review and my request disappears.
 - A draft PR is not reviewed until it is marked ready.
 - A review request to my team does not queue the PR.
-- A PR I reviewed manually is not reviewed again on new pushes until my review is requested on it.
+- A manual review alone does not enroll a PR. Direct requests and opted-in own PRs are tracked on new pushes.
 - A discarded PR with a still visible request stays untracked; removing and re-adding the request tracks it again.
 - An agent failure is retried, and after the last retry a notification names the reason.
 - `review` while `watch` runs hands the job to `watch` and prints the findings when it ends.

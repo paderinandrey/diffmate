@@ -29,14 +29,18 @@ impl Gh for FakeGh {
             url: pr.web_url(),
             title: "changed".into(),
             body: String::new(),
-            author: "owner".into(),
+            author: Some("owner".into()),
             base_ref: "new-main".into(),
             head_ref: "branch".into(),
             head_sha: self.head.into(),
+            base_sha: None,
             is_cross_repository: false,
             state: self.state.into(),
             is_draft: self.draft,
         }))
+    }
+    fn current_login(&self) -> Done<String> {
+        ready(Ok("owner".into()))
     }
     fn discussion(&self, _: &PrRef) -> Done<Discussion> {
         unreachable!()

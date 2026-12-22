@@ -35,7 +35,7 @@ impl<'a, H: Gh> Schedule<'a, H> {
         if let Err(error) = super::once(
             self.gh,
             self.store,
-            self.config.settings.debounce(),
+            &self.config.settings,
             &self.config.process,
         )
         .await

@@ -1,6 +1,7 @@
 mod admission;
 mod gh;
 mod git;
+mod own;
 mod reuse;
 use super::*;
 use crate::app::ProcessInfo;

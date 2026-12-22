@@ -12,6 +12,7 @@ use ratatui::{
 fn badge(kind: Kind, skin: Skin) -> (Icon, Style, &'static str) {
     let p = skin.colors;
     match kind {
+        Kind::Own => (Icon::Repo, p.blue, "Authored"),
         Kind::Requested => (Icon::Watch, p.blue, "Requested"),
         Kind::Queued => (Icon::Queued, p.yellow, "Queued"),
         Kind::Held => (Icon::Queued, p.yellow, "On hold"),

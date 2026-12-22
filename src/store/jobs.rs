@@ -24,6 +24,7 @@ pub(crate) struct Enqueued {
 }
 
 pub(crate) struct StartedJob {
+    pub own_author: Option<String>,
     pub reviewer: Option<String>,
     pub force: bool,
     pub origin: JobOrigin,
@@ -81,13 +82,15 @@ impl Store {
     pub async fn start_job(&self, job: JobId) -> Result<Option<StartedJob>, Error> {
         self.call(move |conn| {
             let sql = "UPDATE jobs SET state = 'running', updated_at = ?1
-                       WHERE id = ?2 AND state = 'queued' RETURNING force, origin, head_sha, reviewer_override";
+                       WHERE id = ?2 AND state = 'queued' RETURNING force, origin, head_sha, reviewer_override,
+                       (SELECT own_author FROM targets WHERE targets.id=jobs.target_id)";
             conn.query_row(sql, params![now_ms(), job], |row| {
                 Ok(StartedJob {
                     force: row.get(0)?,
                     origin: JobOrigin::parse(row.get_ref(1)?.as_str()?)?,
                     head_sha: row.get(2)?,
                     reviewer: row.get(3)?,
+                    own_author: row.get(4)?,
                 })
             })
             .optional()

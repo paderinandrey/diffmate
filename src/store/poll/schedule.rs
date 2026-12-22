@@ -61,7 +61,7 @@ pub(super) fn apply(
 
 fn observed(kind: &Absent) -> Option<&str> {
     match kind {
-        Absent::Skip => None,
+        Absent::Skip | Absent::Ineligible => None,
         Absent::Closed { head_sha } | Absent::Open { head_sha, .. } => head_sha.as_deref(),
     }
 }

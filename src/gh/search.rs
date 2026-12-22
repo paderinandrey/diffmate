@@ -9,11 +9,11 @@ use std::future::Future;
 const PAGE: u32 = 100;
 const CAP: u32 = 1_000;
 
-pub(super) fn search_args(limit: u32) -> [String; 8] {
+pub(super) fn search_args(limit: u32, qualifier: &str) -> [String; 8] {
     [
         "search".into(),
         "prs".into(),
-        "user-review-requested:@me".into(),
+        qualifier.into(),
         "--state=open".into(),
         "--limit".into(),
         limit.to_string(),

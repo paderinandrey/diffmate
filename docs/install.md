@@ -264,6 +264,47 @@ Esc returns to the draft. Once all decisions are made, `a` approves,
 `r` requests changes and `c` comments. On a current draft these keys
 start publication immediately. A stale draft still requires confirmation.
 
+## Automatic review of your own PRs
+
+Add `own_repositories` to the existing `[review]` table in
+`~/.config/diffmate/config.toml`, then restart `watch`. The default is an
+empty list. Use exact repository names. Matching ignores case.
+
+```toml
+[review]
+own_repositories = ["example/widgets"]
+```
+
+- Enabling a repository includes **already open** PRs by your GitHub
+  account and future PRs. Reviews can use model quota. Drafts wait until
+  they are ready. The usual debounce, retry and deduplication rules apply.
+- The watcher checks the canonical PR and its author against the current
+  GitHub login. It checks again before running an automatic job. Removing
+  a repository from this list and restarting the watcher stops pending
+  automatic work that depended on ownership. The watcher still checks for
+  closure so it can clean up fetched Git refs. Discarding an own PR keeps
+  it out of the queue across subsequent pushes and reopens. A later
+  direct request can restore tracking after an observed absence.
+- `own_repositories` controls discovery. `codex_repositories` controls
+  whether a review may go to Codex. Changing one list leaves the other
+  intact. Direct requests keep their existing behavior and take precedence
+  when both sources match.
+- Activity Log marks your PRs as `Authored`. The direct request count
+  excludes them. As with other reviews, publication requires your action.
+
+## Reviewing a merged PR
+
+Use `diffmate review <pr-url>` for a merged PR. diffmate fetches the PR
+head and the historical base commit reported by GitHub. It computes the
+common ancestor of those commits for the patch, reviewer selection and
+repository rules. The current base branch can have moved or been deleted.
+
+A cached draft is eligible only when its saved patch is nonempty and the
+head, merge base, reviewer and model match. A previous empty result can be
+corrected with a normal manual review. If the range cannot be verified or
+the diff is empty, the review fails before sending context to a model.
+The watcher does not start automatic reviews of merged PRs.
+
 ## Activity Log
 
 Press `L` in the queue, draft or diff to follow reviews without opening a
@@ -279,8 +320,8 @@ shortcuts are inactive in this view.
 - A direct request can wait for the PR to leave draft or for the next
   scheduled run. The log shows the chosen reviewer, selection reason,
   finding count, failure category and retry time when available.
-  A manual review appears here too. Opening your own PR or adding its
-  repository to the Codex list does not create a direct review request.
+  A manual review appears here too. [Own PR discovery](#automatic-review-of-your-own-prs)
+  has an independent repository list.
 
 The screen refreshes from SQLite every second. GitHub polling keeps its
 own schedule. The last 500 review events survive restarts. Earlier jobs
@@ -449,8 +490,8 @@ still update the thread between them.
 ## Update
 
 Close older `tui` and `review` processes before restarting `watch` with
-the new binary. The first command that opens a v9 database for writing
-saves `diffmate.db.v9-backup` beside it before migrating to v10. Older
+the new binary. The first command that opens a v10 database for writing
+saves `diffmate.db.v10-backup` beside it before migrating to v11. Older
 versions get a backup with their original version number. Runs from before v9
 retain Grok as the reviewer with the CLI default model. The
 `status` and `doctor` commands do not migrate the database.

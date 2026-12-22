@@ -14,6 +14,7 @@ async fn open() -> (TempDir, Store) {
 
 fn seen() -> SeenRequest {
     SeenRequest {
+        own_author: None,
         pr: crate::pr_url::parse("https://github.com/acme/demo/pull/42").unwrap(),
         is_draft: false,
         head_sha: Some("a".repeat(40)),
