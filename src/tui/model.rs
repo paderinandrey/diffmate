@@ -33,6 +33,7 @@ pub(super) struct Session {
     pub(super) watching: bool,
     pub(super) panel: Option<super::panel::Panel>,
     pub(super) search: Option<super::search::Search>,
+    pub(super) diff_query: Option<super::diff_search::DiffQuery>,
     pub(super) panel_generation: u64,
     flash: Option<(i64, usize, tokio::time::Instant)>,
     pub selected: usize,
@@ -82,6 +83,7 @@ impl Session {
             action_report: None,
             panel: None,
             search: None,
+            diff_query: None,
             panel_generation: 0,
             flash: None,
             selected: 0,
@@ -420,6 +422,7 @@ impl Session {
 
     pub fn close_draft(&mut self) {
         self.close_panel();
+        self.diff_query = None;
         self.viewer = None;
         self.action_report = None;
         self.filter_menu = None;

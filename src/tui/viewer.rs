@@ -8,6 +8,7 @@ mod layout;
 mod movement;
 mod refresh;
 mod render;
+mod search;
 pub(super) mod source;
 #[cfg(test)]
 mod tests;

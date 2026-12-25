@@ -47,10 +47,10 @@ pub(super) enum WaitingKeys {
 
 impl WaitingKeys {
     pub fn for_session(session: &Session) -> Self {
-        if session.on_draft() || session.confirming() || session.panel.is_some() {
-            Self::Commands
-        } else if session.search.is_some() {
+        if session.diff_prompt_open() || session.search.is_some() {
             Self::Search
+        } else if session.on_draft() || session.confirming() || session.panel.is_some() {
+            Self::Commands
         } else {
             Self::Queue
         }

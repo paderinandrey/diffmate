@@ -19,6 +19,10 @@ impl Session {
             self.type_search(key.code);
             return Ok(true);
         }
+        if self.diff_prompt_open() {
+            self.diff_query_key(key.code);
+            return Ok(true);
+        }
         if crate::tui::keys::quits(&key) {
             return Ok(false);
         }
@@ -26,6 +30,9 @@ impl Session {
             if panel.handle(key.code, self.view_width, self.view_height) {
                 self.close_panel();
             }
+            return Ok(true);
+        }
+        if self.filter_menu.is_none() && self.diff_query_key(key.code) {
             return Ok(true);
         }
         if self.filter_key(key.code) || self.diff_key(key.code) {

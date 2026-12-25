@@ -1,4 +1,5 @@
 mod confirm;
+mod diff_search;
 mod draw;
 mod edit;
 mod filters;

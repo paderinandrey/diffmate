@@ -35,6 +35,7 @@ impl Panel {
                 "Diff",
                 &[
                     "Tab                 Switch between findings and code",
+                    "/                   Search the saved patch",
                     "f                   Open the changed-file tree",
                     "F / 0               Filter review notes / reset filters",
                     "                    Author matches the opening comment",
