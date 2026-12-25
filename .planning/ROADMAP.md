@@ -54,4 +54,4 @@ Full phase details: [v1.0-ROADMAP.md](milestones/v1.0-ROADMAP.md).
 **Plans:** 1 plan
 
 Plans:
-- [ ] 13-01 — Search the saved patch of the open draft and jump to each match.
+- [x] 13-01 — Search the saved patch of the open draft and jump to each match.

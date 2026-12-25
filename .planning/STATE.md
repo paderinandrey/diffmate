@@ -3,8 +3,8 @@ gsd_state_version: "1.0"
 milestone: v1.2
 current_phase: 13
 current_phase_name: Search within diffs
-status: Ready to execute
-stopped_at: Phase 13 planned
+status: Phase 13 executed
+stopped_at: Phase 13 plan 01 complete
 last_updated: "2026-12-25T16:19:18.886Z"
 last_activity: 2026-12-25
 last_activity_desc: Phase 13 planning complete
@@ -13,8 +13,8 @@ progress:
   total_phases: 10
   completed_phases: 9
   total_plans: 10
-  completed_plans: 9
-  percent: 90
+  completed_plans: 10
+  percent: 100
 milestone_name: Files and discussions
 ---
 
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-12-22)
 
 ## Current Position
 
-Phase: 13 (Search within diffs) — READY TO EXECUTE
+Phase: 13 (Search within diffs) — executed
 Plan: [13-01](phases/13-search-within-diffs/13-01-PLAN.md)
-Status: [Ready to execute](phases/13-search-within-diffs/13-01-PLAN.md).
+Status: [Complete](phases/13-search-within-diffs/13-01-SUMMARY.md).
 Last activity: 2026-12-25 — Phase 13 planning complete
 
 ## Performance Metrics
@@ -206,4 +206,4 @@ Resume file: .planning/phases/13-search-within-diffs/13-CONTEXT.md
 
 ## Operator Next Steps
 
-- Execute phase 13 from [13-01-PLAN.md](phases/13-search-within-diffs/13-01-PLAN.md). Do not start viewed files or revision comparison.
+- Phase 13 is executed. Viewed files and revision comparison are the remaining v1.3 items. SPEC.md still has no diff-search section.
