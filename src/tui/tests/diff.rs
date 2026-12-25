@@ -5,6 +5,8 @@ mod local;
 mod navigation;
 mod newline;
 mod refresh;
+mod search;
+mod search_prompt;
 mod source;
 mod threads;
 mod tree;

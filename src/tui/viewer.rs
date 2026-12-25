@@ -3,9 +3,11 @@ mod file;
 mod filters;
 mod focus;
 mod highlight;
+pub(in crate::tui) mod hits;
 mod jump;
 mod layout;
 mod movement;
+mod place;
 mod refresh;
 mod render;
 mod search;
@@ -21,6 +23,7 @@ use arrange::Layout;
 use file::File;
 use highlight::Syntax;
 use layout::{Entry, Note};
+pub(super) use search::QueryPlace;
 use std::collections::HashSet;
 
 pub(super) struct Viewer {
