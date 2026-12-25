@@ -51,7 +51,7 @@ Full phase details: [v1.0-ROADMAP.md](milestones/v1.0-ROADMAP.md).
 **Goal:** Search the saved patch of the open draft across every changed file and jump to each match.
 **Requirements**: [13-CONTEXT.md](phases/13-search-within-diffs/13-CONTEXT.md)
 **Depends on:** Phase 12.3
-**Plans:** 0 plans
+**Plans:** 1 plan
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 13 to break down)
+- [ ] 13-01 — Search the saved patch of the open draft and jump to each match.
