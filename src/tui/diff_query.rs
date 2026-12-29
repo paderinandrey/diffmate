@@ -12,7 +12,6 @@ impl Session {
         match query {
             DiffQuery::Prompt { text, anchor } => {
                 if text.is_empty() {
-                    self.set_notice("/".into());
                     return;
                 }
                 let Some(hits) = view.query_hits(text, *anchor) else {

@@ -32,6 +32,26 @@ async fn diff_search_jumps_across_saved_patch() {
             .any(|line| line.contains('>') && line.contains("econd file")),
         "{wrapped}"
     );
+    keys.push(Char('N'));
+    let previous = show(&store, &keys, 100).await;
+    assert!(
+        previous
+            .lines()
+            .any(|line| line.contains('>') && line.contains("ew_price")),
+        "{previous}"
+    );
+}
+
+#[tokio::test]
+async fn diff_search_treats_inline_notes_as_after_their_source_line() {
+    let (_dir, store) = open().await;
+    sample(&store).await;
+    for (direction, expected) in [('N', "2 of 2"), ('n', "1 of 2")] {
+        let mut keys = typed(&[Enter, Tab, Home], "price");
+        keys.extend([Char('n'), KeyCode::Down, Char(direction)]);
+        let text = show(&store, &keys, 100).await;
+        assert!(text.contains(expected), "{text}");
+    }
 }
 
 #[tokio::test]

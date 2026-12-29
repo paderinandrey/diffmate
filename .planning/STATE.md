@@ -172,7 +172,7 @@ Both Task 1 blocking-human gates are satisfied; do not ask again.
 
 ### Roadmap Evolution
 
-- Phase 13 added: Search within diffs. Decisions are in [13-CONTEXT.md](phases/13-search-within-diffs/13-CONTEXT.md). Viewed files and revision comparison stay later v1.3 items.
+- Phase 13 added: Search within diffs. Decisions are in [13-CONTEXT.md](phases/13-search-within-diffs/13-CONTEXT.md).
 
 ### Pending Todos
 
@@ -201,9 +201,10 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-24T20:16:25.189Z
-Stopped at: Phase 13 context gathered
-Resume file: .planning/phases/13-search-within-diffs/13-CONTEXT.md
+Stopped at: Phase 13 plan 01 complete
+Resume file: .planning/phases/13-search-within-diffs/13-01-SUMMARY.md
 
 ## Operator Next Steps
 
-- Phase 13 is executed. Viewed files and revision comparison are the remaining v1.3 items. SPEC.md still has no diff-search section.
+- Search, viewed files and revision comparison are implemented in [PR #31](https://github.com/paderinandrey/diffmate/pull/31). Verify them on a repeat review after a push: unchanged files should keep their marks, and omitted findings without evidence should remain uncertain.
+- SPEC.md still has no diff-search section. Use the [Phase 13 decisions](phases/13-search-within-diffs/13-CONTEXT.md) until the owner updates it.

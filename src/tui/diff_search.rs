@@ -48,7 +48,6 @@ impl Session {
             text: String::new(),
             anchor,
         });
-        self.set_notice("/".into());
     }
 
     fn type_diff_query(&mut self, code: KeyCode) {
@@ -68,9 +67,7 @@ impl Session {
                 text.pop();
             }
             KeyCode::Char(ch) => text.push(ch),
-            _ => return,
+            _ => {}
         }
-        let notice = format!("/{text}");
-        self.set_notice(notice);
     }
 }

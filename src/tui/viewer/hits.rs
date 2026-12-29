@@ -1,17 +1,37 @@
-use super::Viewer;
+use super::arrange::pairs;
 use super::file::File;
 use super::search::{Position, QueryPlace};
+use super::{Layout, Viewer};
 use unicode_width::UnicodeWidthStr;
 
 pub(super) struct QueryHit {
-    pub(super) place: QueryPlace,
+    pub(super) file: usize,
+    pub(super) row: Option<usize>,
+    paired_row: usize,
     pub(super) column: usize,
+}
+
+impl QueryHit {
+    fn position(&self, layout: Layout) -> Position {
+        match self.row {
+            None => Position::Path,
+            Some(row) => Position::Line {
+                row: if layout == Layout::Paired {
+                    self.paired_row
+                } else {
+                    row
+                },
+                after: false,
+            },
+        }
+    }
 }
 
 pub(in crate::tui) struct QueryHits {
     pub(super) items: Vec<QueryHit>,
     pub(super) index: usize,
     file_rank: Vec<usize>,
+    layout: Layout,
 }
 
 impl Viewer {
@@ -34,28 +54,32 @@ impl Viewer {
                 })
             {
                 items.push(QueryHit {
-                    place: QueryPlace {
-                        file,
-                        position: Position::Path,
-                    },
+                    file,
+                    row: None,
+                    paired_row: 0,
                     column: 0,
                 });
             }
-            for (row, source) in item.rows.iter().enumerate() {
-                text.clear();
-                for span in &source.code.spans {
-                    text.push_str(&span.content);
-                }
-                text.make_ascii_lowercase();
-                if let Some(byte) = text.find(&needle) {
-                    items.push(QueryHit {
-                        place: QueryPlace {
+            let start = items.len();
+            for pair in pairs(&item.rows, true) {
+                for row in pair.sources() {
+                    text.clear();
+                    for span in &item.rows[row].code.spans {
+                        text.push_str(&span.content);
+                    }
+                    text.make_ascii_lowercase();
+                    if let Some(byte) = text.find(&needle) {
+                        items.push(QueryHit {
                             file,
-                            position: Position::Line(row),
-                        },
-                        column: text[..byte].width(),
-                    });
+                            row: Some(row),
+                            paired_row: pair.left.unwrap_or(row),
+                            column: text[..byte].width(),
+                        });
+                    }
                 }
+            }
+            if self.layout == Layout::Unified {
+                items[start..].sort_unstable_by_key(|hit| hit.row);
             }
         }
         if items.is_empty() {
@@ -65,6 +89,7 @@ impl Viewer {
             items,
             index: 0,
             file_rank,
+            layout: self.layout,
         };
         hits.seek(anchor, false);
         Some(hits)
@@ -77,6 +102,14 @@ impl QueryHits {
     }
 
     pub(in crate::tui) fn advance(&mut self, view: &Viewer, reverse: bool) {
+        if self.layout != view.layout {
+            let key =
+                |hit: &QueryHit| (self.file_rank[hit.file], hit.position(view.layout), hit.row);
+            let current = key(&self.items[self.index]);
+            self.items.sort_unstable_by_key(key);
+            self.index = self.items.partition_point(|hit| key(hit) < current);
+            self.layout = view.layout;
+        }
         if !view.on_hit(&self.items[self.index]) {
             self.seek(view.query_place(), reverse);
             return;
@@ -89,15 +122,15 @@ impl QueryHits {
     }
 
     fn seek(&mut self, place: QueryPlace, reverse: bool) {
-        let rank = |place: QueryPlace| (self.file_rank[place.file], place.position);
-        let here = rank(place);
+        let rank = |hit: &QueryHit| (self.file_rank[hit.file], hit.position(self.layout));
+        let here = (self.file_rank[place.file], place.position);
         self.index = if reverse {
             self.items
-                .partition_point(|hit| rank(hit.place) < here)
+                .partition_point(|hit| rank(hit) < here)
                 .checked_sub(1)
                 .unwrap_or(self.items.len() - 1)
         } else {
-            self.items.partition_point(|hit| rank(hit.place) <= here) % self.items.len()
+            self.items.partition_point(|hit| rank(hit) <= here) % self.items.len()
         };
     }
 }

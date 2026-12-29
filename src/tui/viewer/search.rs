@@ -6,7 +6,7 @@ use crate::store::status::DraftView;
 pub(super) enum Position {
     BeforeFile,
     Path,
-    Line(usize),
+    Line { row: usize, after: bool },
 }
 
 #[derive(Clone, Copy)]
@@ -19,29 +19,25 @@ impl Viewer {
     pub(in crate::tui) fn reveal_hit(&mut self, draft: &DraftView, hits: &QueryHits) {
         let hit = &hits.items[hits.index];
         self.tree = None;
-        if self.expanded.take().is_some() || self.file != hit.place.file || self.entries.is_empty()
-        {
-            self.file = hit.place.file;
+        if self.expanded.take().is_some() || self.file != hit.file || self.entries.is_empty() {
+            self.file = hit.file;
             self.rebuild(draft);
         }
-        let entry = match hit.place.position {
-            Position::Line(row) => self
-                .entries
-                .iter()
-                .position(|e| code_row(e, row))
-                .unwrap_or(0),
-            Position::Path | Position::BeforeFile => 0,
-        };
+        let entry = hit
+            .row
+            .and_then(|row| self.entries.iter().position(|e| code_row(e, row)))
+            .unwrap_or(0);
         self.select(entry);
         self.horizontal = hit.column;
     }
 
     pub(super) fn on_hit(&self, hit: &QueryHit) -> bool {
-        self.expanded.is_none()
-            && self.file == hit.place.file
-            && match hit.place.position {
-                Position::Line(row) => code_row(&self.entries[self.cursor], row),
-                Position::Path | Position::BeforeFile => self.cursor == 0,
+        self.tree.is_none()
+            && self.expanded.is_none()
+            && self.file == hit.file
+            && match hit.row {
+                Some(row) => code_row(&self.entries[self.cursor], row),
+                None => self.cursor == 0,
             }
     }
 }

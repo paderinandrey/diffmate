@@ -7,8 +7,8 @@ fn a_replacement_aligns_on_one_row() {
         None,
         &mut 0,
     );
-    assert_eq!(arrange::pairs(&file.rows, true).len(), 2);
-    assert_eq!(arrange::pairs(&file.rows, false).len(), 3);
+    assert_eq!(arrange::pairs(&file.rows, true).count(), 2);
+    assert_eq!(arrange::pairs(&file.rows, false).count(), 3);
 }
 #[test]
 fn syntax_tokens_do_not_change_source_or_survive_plain_mode() {
@@ -30,7 +30,7 @@ fn syntax_tokens_do_not_change_source_or_survive_plain_mode() {
 fn paired_rows_preserve_uneven_replacements_and_hunk_boundaries() {
     let raw = "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -4,2 +4 @@\n-a\n-b\n+c\n@@ -12 +11,2 @@\n-x\n+y\n+z\n";
     let file = File::parse(crate::diff::files(raw).remove(0), None, &mut 0);
-    let rows = arrange::pairs(&file.rows, true);
+    let rows: Vec<_> = arrange::pairs(&file.rows, true).collect();
     assert_eq!(rows.len(), 6);
     assert_eq!((rows[1].left, rows[1].right), (Some(1), Some(3)));
     assert_eq!((rows[2].left, rows[2].right), (Some(2), None));

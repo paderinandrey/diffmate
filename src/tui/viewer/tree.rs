@@ -32,6 +32,14 @@ pub(super) struct Tree {
     outside: usize,
 }
 
+impl Tree {
+    pub(super) fn search_file(&self) -> Option<usize> {
+        self.rows[self.visible[self.cursor]..]
+            .iter()
+            .find_map(|row| row.file)
+    }
+}
+
 impl Viewer {
     pub(super) fn recount(&mut self, draft: &DraftView) {
         if self.tree.is_some() {

@@ -43,7 +43,7 @@ pub(super) fn quits(key: &KeyEvent) -> bool {
 
 pub(super) enum WaitingKeys {
     Commands,
-    Queue,
+    Searchable,
     Search,
 }
 
@@ -51,10 +51,14 @@ impl WaitingKeys {
     pub fn for_session(session: &Session) -> Self {
         if session.diff_prompt_open() || session.search.is_some() {
             Self::Search
-        } else if session.on_draft() || session.confirming() || session.panel.is_some() {
+        } else if session.confirming()
+            || session.panel.is_some()
+            || session.filter_menu.is_some()
+            || (session.on_draft() && session.viewer.is_none())
+        {
             Self::Commands
         } else {
-            Self::Queue
+            Self::Searchable
         }
     }
 
@@ -70,7 +74,7 @@ impl WaitingKeys {
         {
             return false;
         }
-        if matches!(self, Self::Queue) && key.code == KeyCode::Char('/') {
+        if matches!(self, Self::Searchable) && key.code == KeyCode::Char('/') {
             *self = Self::Search;
         }
         !matches!(self, Self::Search) && key.code == KeyCode::Char('q')

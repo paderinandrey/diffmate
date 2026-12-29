@@ -1,3 +1,6 @@
+#[path = "search_cursor_tests.rs"]
+mod cursor;
+
 use super::super::Viewer;
 use super::super::file::{File, Source};
 use crate::pr_url::PrRef;
