@@ -73,6 +73,9 @@ impl Store {
                 params![run, original, draft.limitation, improvements, now, patch, threads],
             )?;
             let draft_id = tx.last_insert_rowid();
+            if let Some(bytes) = patch.as_deref() {
+                super::viewed::inherit(&tx, run, draft_id, bytes)?;
+            }
             for (n, finding) in (1_i64..).zip(&draft.findings) {
                 insert_finding(&tx, (run, draft_id, n), finding)?;
             }

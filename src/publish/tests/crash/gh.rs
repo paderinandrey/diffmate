@@ -7,8 +7,7 @@ use remote::{Mode, meta, miss};
 
 use crate::error::Error;
 use crate::gh::{
-    Annotation, CheckRuns, CreatedReview, DirectRequest, Discussion, Gh, ListedReview, PrMeta,
-    ReviewRequest,
+    Annotation, CheckRuns, CreatedReview, Discussion, Gh, ListedReview, PrMeta, ReviewRequest,
 };
 use crate::pr_url::PrRef;
 
@@ -31,11 +30,6 @@ impl Gh for Remote {
         _: &PrRef,
         _: u64,
     ) -> impl Future<Output = Result<Vec<Annotation>, Error>> + Send {
-        miss()
-    }
-    fn search_review_requested(
-        &self,
-    ) -> impl Future<Output = Result<Vec<DirectRequest>, Error>> + Send {
         miss()
     }
     fn current_login(&self) -> impl Future<Output = Result<String, Error>> + Send {

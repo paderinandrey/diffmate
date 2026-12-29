@@ -1,13 +1,17 @@
 mod actions;
+mod comparison;
 mod files;
 mod filters;
 mod local;
 mod navigation;
 mod newline;
 mod refresh;
+mod search;
+mod search_prompt;
 mod source;
 mod threads;
 mod tree;
+mod viewed;
 mod writes;
 
 use super::queue::{key, open, seed};
@@ -19,7 +23,7 @@ use serde_json::json;
 
 const PATCH: &str = "diff --git a/src/old.rs b/src/a.rs\nrename from src/old.rs\nrename to src/a.rs\n--- a/src/old.rs\n+++ b/src/a.rs\n@@ -3,3 +3,3 @@\n fn total() {\n-    old_price();\n+    new_price();\n }\ndiff --git a/n.txt b/n.txt\n--- /dev/null\n+++ b/n.txt\n@@ -0,0 +1 @@\n+second file\n";
 
-async fn sample(store: &Store) {
+pub(super) async fn sample(store: &Store) {
     seed(store, 1).await;
     let threads = json!({"matched":true,"truncated":false,"items":[
         {"id":"A","path":"src/a.rs","line":4,"side":"RIGHT","resolved":false,"outdated":false,
@@ -48,7 +52,7 @@ async fn sample(store: &Store) {
         .unwrap();
 }
 
-async fn show(store: &Store, codes: &[KeyCode], width: u16) -> String {
+pub(super) async fn show(store: &Store, codes: &[KeyCode], width: u16) -> String {
     let events: Vec<_> = codes.iter().copied().map(key).collect();
     run_scripted(store, &events, TestBackend::new(width, 30))
         .await

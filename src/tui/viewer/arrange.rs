@@ -12,33 +12,43 @@ pub(super) struct Pair {
     pub right: Option<usize>,
 }
 
-pub(super) fn pairs(lines: &[Source], split: bool) -> Vec<Pair> {
-    let mut rows = Vec::new();
+impl Pair {
+    pub(super) fn sources(self) -> impl Iterator<Item = usize> {
+        self.left
+            .into_iter()
+            .chain(self.right.filter(|&i| Some(i) != self.left))
+    }
+}
+
+pub(super) fn pairs(lines: &[Source], split: bool) -> impl Iterator<Item = Pair> {
+    let mut removed = 0..0;
+    let mut added = 0..0;
     let mut i = 0;
-    while i < lines.len() {
-        let line = &lines[i];
-        if split && line.removed() {
+    std::iter::from_fn(move || {
+        if removed.is_empty() && added.is_empty() {
+            let line = lines.get(i)?;
+            if !split || !line.removed() {
+                let row = i;
+                i += 1;
+                return Some(Pair {
+                    left: (!line.added()).then_some(row),
+                    right: line.right.map(|_| row),
+                });
+            }
             let first = i;
             while i < lines.len() && lines[i].removed() {
                 i += 1;
             }
+            removed = first..i;
             let second = i;
             while i < lines.len() && lines[i].added() {
                 i += 1;
             }
-            for offset in 0..(second - first).max(i - second) {
-                rows.push(Pair {
-                    left: (first + offset < second).then_some(first + offset),
-                    right: (second + offset < i).then_some(second + offset),
-                });
-            }
-        } else {
-            rows.push(Pair {
-                left: (!line.added()).then_some(i),
-                right: line.right.map(|_| i),
-            });
-            i += 1;
+            added = second..i;
         }
-    }
-    rows
+        Some(Pair {
+            left: removed.next(),
+            right: added.next(),
+        })
+    })
 }

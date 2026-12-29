@@ -134,8 +134,12 @@ async fn with_activity(version: i64) -> (TempDir, Paths) {
         }
         conn.execute(include_str!("../../activity/history.sql"), [500])
             .unwrap();
-        if version == 11 {
+        if version >= 11 {
             conn.execute_batch(include_str!("../../migrate_v11.sql"))
+                .unwrap();
+        }
+        if version >= 12 {
+            conn.execute_batch(include_str!("../../migrate_v12.sql"))
                 .unwrap();
         }
         conn.pragma_update(None, "user_version", version).unwrap();
@@ -143,6 +147,16 @@ async fn with_activity(version: i64) -> (TempDir, Paths) {
     })
     .await
     .unwrap()
+}
+
+#[tokio::test]
+async fn v12_upgrade_preserves_drafts_without_assuming_files_were_viewed() {
+    let (_tmp, paths) = with_activity(12).await;
+    let store = Store::open(&paths).await.unwrap();
+    let draft = store.displayed_draft(1).await;
+    assert_eq!(draft.id, 1);
+    assert!(store.viewed(draft.id).await.unwrap().is_empty());
+    assert!(backed_up(&paths, 12));
 }
 
 #[tokio::test]

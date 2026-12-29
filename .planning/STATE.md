@@ -1,20 +1,21 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.2
-milestone_name: Files and discussions
-status: Awaiting review
-stopped_at: Phase 12.3 verified locally
-last_updated: "2026-12-22T18:39:10Z"
-last_activity: 2026-12-22
-last_activity_desc: Verified automatic recovery from transient GitHub reads
-state_head: 1a5a6060098747a48ca330b39291c606bcc3ff39
+current_phase: 13
+current_phase_name: Search within diffs
+status: Phase 13 executed
+stopped_at: Phase 13 plan 01 complete
+last_updated: "2026-12-25T16:19:18.886Z"
+last_activity: 2026-12-25
+last_activity_desc: Phase 13 planning complete
+state_head: 01caf8d63b97164b6abe5e49faa8d61705304f1b
 progress:
-  total_phases: 9
+  total_phases: 10
   completed_phases: 9
-  total_plans: 9
-  completed_plans: 9
+  total_plans: 10
+  completed_plans: 10
   percent: 100
-current_phase: "12.3"
+milestone_name: Files and discussions
 ---
 
 # Project State
@@ -24,15 +25,15 @@ current_phase: "12.3"
 See: .planning/PROJECT.md (updated 2026-12-22)
 
 **Core value:** Every PR where my review is directly requested gets an honest, ready-to-read draft without manual steps, and nothing reaches GitHub under my name until I act.
-**Current focus:** [GitHub read retries](phases/12.3-github-read-retries/12.3-01-SUMMARY.md).
+**Current focus:** [Search within diffs](phases/13-search-within-diffs/13-CONTEXT.md).
 **Source of truth:** SPEC.md wins over every file under .planning/
 
 ## Current Position
 
-Phase: 12.3, GitHub read retries
-Plan: [12.3-01](phases/12.3-github-read-retries/12.3-01-PLAN.md)
-Status: [Verified locally](phases/12.3-github-read-retries/12.3-01-SUMMARY.md).
-Last activity: 2026-12-22
+Phase: 13 (Search within diffs) — executed
+Plan: [13-01](phases/13-search-within-diffs/13-01-PLAN.md)
+Status: [Complete](phases/13-search-within-diffs/13-01-SUMMARY.md).
+Last activity: 2026-12-25 — Phase 13 planning complete
 
 ## Performance Metrics
 
@@ -169,6 +170,10 @@ Both Task 1 blocking-human gates are satisfied; do not ask again.
 - [Phase 02]: On 2026-11-14 the owner replaced LIVE-01 and LIVE-02 with Grok checks: an untrusted-worktree canary that still authenticates, a turn limit as failed, a clean PR as no_findings, and bug and fork PRs finding the expected line. Phase 2 stays unaccepted until those checks run.
 - [Phase 02]: On 2026-11-14 the owner accepted phase 2 after the five Grok checks passed (nextest c3965e45, exit 0). The ignored Claude isolation checks stay the slice 1 record.
 
+### Roadmap Evolution
+
+- Phase 13 added: Search within diffs. Decisions are in [13-CONTEXT.md](phases/13-search-within-diffs/13-CONTEXT.md).
+
 ### Pending Todos
 
 None yet.
@@ -195,10 +200,11 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-22T18:39:10Z
-Stopped at: Phase 12.3 verified locally
-Resume file: .planning/phases/12.3-github-read-retries/12.3-01-SUMMARY.md
+Last session: 2026-12-24T20:16:25.189Z
+Stopped at: Phase 13 plan 01 complete
+Resume file: .planning/phases/13-search-within-diffs/13-01-SUMMARY.md
 
 ## Operator Next Steps
 
-- Plan diff search as the first large-review feature.
+- Search, viewed files and revision comparison are implemented in [PR #31](https://github.com/paderinandrey/diffmate/pull/31). Verify them on a repeat review after a push: unchanged files should keep their marks, and omitted findings without evidence should remain uncertain.
+- SPEC.md still has no diff-search section. Use the [Phase 13 decisions](phases/13-search-within-diffs/13-CONTEXT.md) until the owner updates it.

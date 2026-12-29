@@ -58,6 +58,7 @@ When `previous.json` is present:
 - Review the whole current diff, not only the earlier findings.
 - When a finding continues an earlier one, set `previous_finding_id` to that earlier finding's `id`. Leave it `null` for new findings.
 - Do not repeat findings the reviewer dropped (rebutted) or whose thread is resolved, unless you have new evidence.
+- Report a fix only when the head changed and the current code shows why the earlier bug no longer occurs. Add one entry to `fixed_findings` with `previous_finding_id` and a sentence of `evidence` naming the code and the change. Do not list dropped findings, continuing issues or uncertain fixes. A resolved thread or an issue missing from the diff is not evidence of a fix.
 
 ## Output
 
@@ -78,11 +79,13 @@ Return one JSON document that matches the output schema:
       "previous_finding_id": null
     }
   ],
+  "fixed_findings": [],
   "future_improvements": []
 }
 ```
 
 - `status` is `no_findings` exactly when `findings` is empty, and `findings` otherwise.
+- `fixed_findings` is empty when there are no verified fixes. It never counts toward `status` and is only shown to the reviewer.
 - `severity` is `high`, `medium`, or `low`.
 - `limitation` reports a material limit of this review in one sentence, such as files you could not read or missing CI data. It is a note for the reviewer, not for the PR author. Never imply a check you did not perform.
 - `future_improvements` holds at most two one-sentence, non-blocking follow-ups, and may be empty.

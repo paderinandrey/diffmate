@@ -20,11 +20,30 @@ pub(crate) enum Command {
     Watch,
     Tui,
     Doctor,
+    #[command(about = "Manage the macOS watch LaunchAgent")]
+    Service {
+        #[command(subcommand)]
+        command: ServiceCommand,
+    },
     #[command(hide = true)]
     Debug {
         #[command(subcommand)]
         command: DebugCommand,
     },
+}
+
+#[derive(Subcommand)]
+pub(crate) enum ServiceCommand {
+    #[command(about = "Show launchd state, autostart and local runner activity")]
+    Status,
+    #[command(about = "Start watch for this login session")]
+    Start,
+    #[command(about = "Unload watch for this login session")]
+    Stop,
+    #[command(about = "Enable autostart at login without starting watch now")]
+    Enable,
+    #[command(about = "Disable autostart at login without stopping watch now")]
+    Disable,
 }
 
 #[derive(Subcommand)]

@@ -29,6 +29,12 @@ pub(crate) struct DirectRequest {
     pub is_draft: bool,
 }
 
+#[derive(Clone)]
+pub(crate) struct SearchResults {
+    pub hits: Vec<DirectRequest>,
+    pub complete: bool,
+}
+
 pub(crate) trait Gh {
     fn pr_view(&self, pr: &PrRef) -> impl Future<Output = Result<PrMeta, Error>> + Send;
     fn discussion(&self, pr: &PrRef) -> impl Future<Output = Result<Discussion, Error>> + Send;
@@ -42,13 +48,16 @@ pub(crate) trait Gh {
         pr: &PrRef,
         check_run_id: u64,
     ) -> impl Future<Output = Result<Vec<Annotation>, Error>> + Send;
-    fn search_review_requested(
-        &self,
-    ) -> impl Future<Output = Result<Vec<DirectRequest>, Error>> + Send;
+    fn search_review_requested(&self) -> impl Future<Output = Result<SearchResults, Error>> + Send
+    where
+        Self: Sized,
+    {
+        unsupported(self)
+    }
     fn search_authored(
         &self,
         repos: &[String],
-    ) -> impl Future<Output = Result<Vec<DirectRequest>, Error>> + Send
+    ) -> impl Future<Output = Result<SearchResults, Error>> + Send
     where
         Self: Sized,
     {
@@ -202,7 +211,7 @@ impl Gh for GhCli {
         checks::annotations(self, pr, check_run_id).await
     }
 
-    async fn search_review_requested(&self) -> Result<Vec<DirectRequest>, Error> {
+    async fn search_review_requested(&self) -> Result<SearchResults, Error> {
         let mut gh = self;
         search::search_review_requested(&mut gh, |gh, limit| {
             let command = gh.command(search::search_args(limit, "user-review-requested:@me"));
@@ -211,7 +220,7 @@ impl Gh for GhCli {
         .await
     }
 
-    async fn search_authored(&self, repos: &[String]) -> Result<Vec<DirectRequest>, Error> {
+    async fn search_authored(&self, repos: &[String]) -> Result<SearchResults, Error> {
         let mut gh = self;
         search::search_review_requested(&mut gh, |gh, limit| {
             let mut command = gh.command(search::search_args(limit, "author:@me"));

@@ -19,6 +19,17 @@ fn version_prints_name_and_version() {
     assert_eq!(String::from_utf8(output.stdout).unwrap(), expected);
 }
 
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn service_requires_macos_without_opening_the_database() {
+    let sandbox = Sandbox::new();
+    let output = sandbox.run(&["service", "status"]);
+
+    assert_eq!(output.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("requires macOS launchd"));
+    assert!(!sandbox.db_path().exists());
+}
+
 #[test]
 fn review_rejects_a_non_github_url_before_touching_the_database() {
     let sandbox = Sandbox::new();

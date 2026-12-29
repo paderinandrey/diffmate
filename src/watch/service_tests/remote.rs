@@ -7,8 +7,8 @@ use tokio::sync::watch;
 use crate::agent::{Agent, AgentOutcome, AgentRequest};
 use crate::error::Error;
 use crate::gh::{
-    Annotation, CheckRuns, CreatedReview, DirectRequest, Discussion, Gh, ListedReview, PrMeta,
-    ReviewRequest,
+    Annotation, CheckRuns, CreatedReview, Discussion, Gh, ListedReview, PrMeta, ReviewRequest,
+    SearchResults,
 };
 use crate::pr_url::PrRef;
 use crate::store::records::Metrics;
@@ -16,7 +16,8 @@ use crate::store::records::Metrics;
 type Done<T> = Ready<Result<T, Error>>;
 pub(super) struct Remote {
     pub posts: Arc<AtomicUsize>,
-    pub requests: std::sync::Mutex<Vec<DirectRequest>>,
+    pub requests: std::sync::Mutex<SearchResults>,
+    pub authored: SearchResults,
     pub closed: std::sync::Mutex<Option<PrRef>>,
     pub hang: bool,
     pub slow_search: bool,
@@ -44,7 +45,7 @@ fn meta(pr: &PrRef) -> PrMeta {
         url: pr.web_url(),
         title: "change".into(),
         body: String::new(),
-        author: Some("owner".into()),
+        author: Some("me".into()),
         base_ref: "main".into(),
         head_ref: "branch".into(),
         head_sha: head(),
@@ -76,11 +77,14 @@ impl Gh for Remote {
     fn annotations(&self, _: &PrRef, _: u64) -> Done<Vec<Annotation>> {
         gone()
     }
-    async fn search_review_requested(&self) -> Result<Vec<DirectRequest>, Error> {
+    async fn search_review_requested(&self) -> Result<SearchResults, Error> {
         if self.slow_search {
             tokio::time::sleep(std::time::Duration::from_secs(60)).await;
         }
         Ok(self.requests.lock().unwrap().clone())
+    }
+    fn search_authored(&self, _: &[String]) -> Done<SearchResults> {
+        ready(Ok(self.authored.clone()))
     }
     fn current_login(&self) -> Done<String> {
         ready(Ok("me".into()))

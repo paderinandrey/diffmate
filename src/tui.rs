@@ -1,4 +1,7 @@
+mod compare;
 mod confirm;
+mod diff_query;
+mod diff_search;
 mod draw;
 mod edit;
 mod filters;
@@ -230,6 +233,8 @@ async fn apply<H: crate::gh::Gh, G: crate::git::Git>(
         keys::Command::Reply => Box::pin(threads::start(session, mode, reader, true)).await,
         keys::Command::ToggleThread => Box::pin(threads::start(session, mode, reader, false)).await,
         keys::Command::RefreshThreads => Box::pin(refresh::run(session, store, mode, reader)).await,
+        keys::Command::Compare => Box::pin(compare::open(session, store, mode)).await,
+        keys::Command::Viewed => session.toggle_viewed(store).await,
         keys::Command::Context => {
             Box::pin(session.source(mode, false)).await;
             Ok(false)

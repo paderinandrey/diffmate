@@ -23,6 +23,7 @@ mod recovery;
 mod render;
 mod review;
 mod runner;
+mod service;
 mod status;
 mod store;
 #[cfg(test)]
@@ -79,6 +80,7 @@ fn main() -> ExitCode {
         cli::Command::Watch => runtime.block_on(watch::run(&config)),
         cli::Command::Tui => runtime.block_on(tui::run(&config)),
         cli::Command::Doctor => runtime.block_on(doctor::run(&config)),
+        cli::Command::Service { command } => runtime.block_on(service::run(&config, command)),
         cli::Command::Debug { command } => match command {
             cli::DebugCommand::Enqueue {
                 url,

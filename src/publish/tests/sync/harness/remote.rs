@@ -1,8 +1,8 @@
 use super::{miss, unavailable};
 use crate::error::Error;
 use crate::gh::{
-    Annotation, CheckRuns, CommentLink, CreatedReview, DirectRequest, Discussion, Gh, PrMeta,
-    ReviewRequest, ThreadState,
+    Annotation, CheckRuns, CommentLink, CreatedReview, Discussion, Gh, PrMeta, ReviewRequest,
+    ThreadState,
 };
 use crate::pr_url::PrRef;
 use std::future::Future;
@@ -61,11 +61,6 @@ impl Gh for Remote {
         _: &PrRef,
         _: u64,
     ) -> impl Future<Output = Result<Vec<Annotation>, Error>> + Send {
-        miss()
-    }
-    fn search_review_requested(
-        &self,
-    ) -> impl Future<Output = Result<Vec<DirectRequest>, Error>> + Send {
         miss()
     }
     fn create_review(

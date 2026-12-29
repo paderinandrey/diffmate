@@ -36,7 +36,7 @@ impl Viewer {
             } else {
                 p.muted.patch(p.panel)
             };
-            frame.render_widget(Paragraph::new(lines[index].code.clone()).style(style), area);
+            self.source_line(frame, area, &lines[index].code, style);
         } else if self.layout == super::super::Layout::Paired {
             let side = match self.entries[self.cursor] {
                 Entry::Inline(Note::Agent(i)) => draft.findings[i].side.as_deref(),

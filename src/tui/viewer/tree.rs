@@ -32,6 +32,14 @@ pub(super) struct Tree {
     outside: usize,
 }
 
+impl Tree {
+    pub(super) fn search_file(&self) -> Option<usize> {
+        self.rows[self.visible[self.cursor]..]
+            .iter()
+            .find_map(|row| row.file)
+    }
+}
+
 impl Viewer {
     pub(super) fn recount(&mut self, draft: &DraftView) {
         if self.tree.is_some() {
@@ -43,6 +51,13 @@ impl Viewer {
                 }
             }
         }
+    }
+
+    pub(in crate::tui) fn selected_file(&self) -> Option<usize> {
+        if let Some(tree) = &self.tree {
+            return tree.rows[tree.visible[tree.cursor]].file;
+        }
+        (self.active && !self.files[self.file].name.is_empty()).then_some(self.file)
     }
 
     pub fn in_tree(&self) -> bool {

@@ -3,7 +3,7 @@ use super::publish::{self, paths};
 use super::queue::{count, key, open};
 use crate::config::Settings;
 use crate::error::Error;
-use crate::gh::{Annotation, CheckRuns, DirectRequest, Discussion, Gh, PrMeta};
+use crate::gh::{Annotation, CheckRuns, Discussion, Gh, PrMeta};
 use crate::pr_url::PrRef;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::future::Future;
@@ -33,11 +33,6 @@ impl Gh for StallView {
         _: &PrRef,
         _: u64,
     ) -> impl Future<Output = Result<Vec<Annotation>, Error>> + Send {
-        pending()
-    }
-    fn search_review_requested(
-        &self,
-    ) -> impl Future<Output = Result<Vec<DirectRequest>, Error>> + Send {
         pending()
     }
 }

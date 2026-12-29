@@ -35,7 +35,7 @@ pub(super) fn draft(session: &Session, draft: &DraftView, focus: usize) -> Strin
     let skin = session.skin;
     if session.viewer.as_ref().is_some_and(|v| v.in_tree()) {
         return format!(
-            " {} select   Left/Right folder   Enter open or fold   F filters   G refresh   f/Esc back   ? help",
+            " {} select   Left/Right folder   Enter open or fold   V viewed   F filters   G refresh   f/Esc back   ? help",
             arrows(skin)
         );
     }
@@ -46,7 +46,7 @@ pub(super) fn draft(session: &Session, draft: &DraftView, focus: usize) -> Strin
                 " R reply   X {state}   Enter fold   t/T threads   G refresh   F filters\n Tab findings   H history   f files   v layout   g threads   ? help"
             );
         }
-        return " Tab findings   f files   F filters   , . file   v layout   g threads   G refresh   Enter fold   Space context   O editor\n k keep   d drop   e edit   [ ] undecided   { } AI   t/T threads   p preview   ? help".into();
+        return " Tab findings   f files   V viewed   F filters   , . file   v layout   g threads   G refresh   Enter fold   Space context   O editor\n k keep   d drop   e edit   [ ] undecided   { } AI   t/T threads   C compare   p preview   ? help".into();
     }
     let mut keys = String::from(" F filters   ");
     if session.viewer.is_some() {
@@ -76,7 +76,7 @@ pub(super) fn draft(session: &Session, draft: &DraftView, focus: usize) -> Strin
             "i include limit   "
         });
     }
-    keys.push_str("p preview   H history   L activity   ? help   Esc back");
+    keys.push_str("p preview   H history   C compare   L activity   ? help   Esc back");
     if !remaining {
         keys.push_str("\n a approve   r request changes   c comment");
     }

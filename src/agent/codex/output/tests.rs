@@ -37,7 +37,8 @@ fn wire_schema_requires_all_keys_and_local_validator_still_checks_anchors() {
     let mut body = json!({"status":"findings","limitation":null,"findings":[{
         "severity":"low","line":2,"path":"a","side":"RIGHT",
         "title":"Title","body":"Explain","previous_finding_id":null
-    }],"future_improvements":[]});
+    }],"fixed_findings":[{"previous_finding_id":"1.1","evidence":"The new guard handles empty input."}],
+       "future_improvements":[]});
     assert!(validator.is_valid(&body));
     assert!(envelope::document(&body.to_string(), &local, "Codex").is_ok());
     body["findings"][0]["side"] = Value::Null;

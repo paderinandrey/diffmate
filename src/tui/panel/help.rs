@@ -28,6 +28,7 @@ impl Panel {
                     "e                   Edit finding or note",
                     "i                   Toggle limitation",
                     "p                   Preview the draft",
+                    "C                   Compare reviews; Tab switches to code",
                     "Esc                 Return to queue",
                 ][..],
             ),
@@ -35,7 +36,9 @@ impl Panel {
                 "Diff",
                 &[
                     "Tab                 Switch between findings and code",
+                    "/                   Search the saved patch",
                     "f                   Open the changed-file tree",
+                    "V                   Mark file viewed / unviewed (tree or code)",
                     "F / 0               Filter review notes / reset filters",
                     "                    Author matches the opening comment",
                     "Up/Down, Left/Right Select entries, fold or expand folders",

@@ -33,6 +33,7 @@ pub(super) struct Session {
     pub(super) watching: bool,
     pub(super) panel: Option<super::panel::Panel>,
     pub(super) search: Option<super::search::Search>,
+    pub(super) diff_query: Option<super::diff_search::DiffQuery>,
     pub(super) panel_generation: u64,
     flash: Option<(i64, usize, tokio::time::Instant)>,
     pub selected: usize,
@@ -82,6 +83,7 @@ impl Session {
             action_report: None,
             panel: None,
             search: None,
+            diff_query: None,
             panel_generation: 0,
             flash: None,
             selected: 0,
@@ -420,6 +422,7 @@ impl Session {
 
     pub fn close_draft(&mut self) {
         self.close_panel();
+        self.diff_query = None;
         self.viewer = None;
         self.action_report = None;
         self.filter_menu = None;
@@ -628,7 +631,7 @@ impl Session {
             if self
                 .panel
                 .as_ref()
-                .is_some_and(super::panel::Panel::is_preview)
+                .is_some_and(|p| p.is_preview() || p.is_comparison())
                 && self
                     .displayed_draft()
                     .is_some_and(|old| !old.same_content(&draft))
@@ -640,6 +643,8 @@ impl Session {
                 self.attach_viewer(store, &draft).await;
                 self.focus = 0;
                 self.scroll = 0;
+            } else if let Some(view) = &mut self.viewer {
+                view.viewed = store.viewed(draft.id).await?;
             }
             self.screen = Screen::Draft(draft.into());
         } else {

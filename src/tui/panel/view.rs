@@ -4,6 +4,32 @@ use crate::tui::{draw, model::Session, style::Icon};
 use ratatui::{Frame, layout::Rect, style::Style, widgets::Paragraph};
 
 impl Panel {
+    fn title(&self, session: &Session) -> String {
+        let skin = session.skin;
+        match &self.kind {
+            super::Kind::Comparison(changes) if changes.code => format!(
+                " Code  {:.12} -> {:.12}  /  Tab findings  /  read only",
+                changes.base, changes.head
+            ),
+            super::Kind::Comparison(_) => " Review changes  /  Tab code  /  read only".into(),
+            super::Kind::History(label) => {
+                format!(" Thread actions  /  {}  /  read only", sanitize(label))
+            }
+            super::Kind::Recovery => " Reply not sent".into(),
+            super::Kind::Preview => {
+                let label = session.rows.get(session.selected).map_or("", |r| &r.label);
+                format!(
+                    " {} Preview  /  {}  /  read only",
+                    skin.symbol(Icon::Preview),
+                    sanitize(label)
+                )
+            }
+            super::Kind::Help | super::Kind::Activity(_) => {
+                format!(" {} Keyboard shortcuts", skin.symbol(Icon::Help))
+            }
+        }
+    }
+
     pub(in crate::tui) fn screen(
         &self,
         frame: &mut Frame<'_>,
@@ -16,23 +42,14 @@ impl Panel {
         let skin = session.skin;
         let p = skin.colors;
         if area.height >= 2 {
-            let title = if let super::Kind::History(label) = &self.kind {
-                format!(" Thread actions  /  {}  /  read only", sanitize(label))
-            } else if matches!(self.kind, super::Kind::Recovery) {
-                " Reply not sent".to_string()
-            } else if self.is_preview() {
-                let label = session.rows.get(session.selected).map_or("", |r| &r.label);
-                format!(
-                    " {} Preview  /  {}  /  read only",
-                    skin.symbol(Icon::Preview),
-                    sanitize(label)
-                )
-            } else {
-                format!(" {} Keyboard shortcuts", skin.symbol(Icon::Help))
-            };
-            bar(frame, &mut area, title, p.panel.patch(p.accent).bold());
+            bar(
+                frame,
+                &mut area,
+                self.title(session),
+                p.panel.patch(p.accent).bold(),
+            );
         }
-        if self.is_preview()
+        if (self.is_preview() || self.is_comparison())
             && let Some((draft, _)) = session.draft()
         {
             if draft.diff_truncated && area.height > 1 {
@@ -68,6 +85,25 @@ impl Panel {
         let footer = u16::from(area.height >= 3);
         area.height -= footer;
         let height = usize::from(area.height);
+        if let super::Kind::Comparison(changes) = &self.kind
+            && changes.code
+        {
+            changes.patch.draw(frame, area, skin);
+            if footer != 0 {
+                let mut bottom = Rect {
+                    y: area.bottom(),
+                    height: 1,
+                    ..area
+                };
+                bar(
+                    frame,
+                    &mut bottom,
+                    " Esc back   Tab findings   , . file   Arrows / PgUp PgDn scroll".into(),
+                    p.panel.patch(p.teal),
+                );
+            }
+            return draw::Window { width, height };
+        }
         let total = self.rows(width).count();
         let offset = self.offset.min(total.saturating_sub(height));
         let visible: Vec<_> = self.rows(width).skip(offset).take(height).collect();

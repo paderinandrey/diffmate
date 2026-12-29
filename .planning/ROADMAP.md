@@ -16,6 +16,8 @@ Press `L` from the queue, a draft or the diff to see poll health and the last 50
 
 ## Phases
 
+- [ ] Phase 13 — [Search within diffs](phases/13-search-within-diffs/13-CONTEXT.md) across the saved patch of the open draft.
+
 - [x] Phase 12.3 — [GitHub read retries](phases/12.3-github-read-retries/12.3-01-SUMMARY.md) before automatic reviews, with persisted retry limits and Activity Log updates.
 
 - [x] Phase 12.2 — [Own and merged PRs](phases/12.2-own-and-merged-reviews/12.2-01-SUMMARY.md), opt-in discovery by author and manual review of the original diff after a merge.
@@ -43,3 +45,13 @@ Press `L` from the queue, a draft or the diff to see poll health and the last 50
 Full phase details: [v1.0-ROADMAP.md](milestones/v1.0-ROADMAP.md).
 
 </details>
+
+### Phase 13: Search within diffs
+
+**Goal:** Search the saved patch of the open draft across every changed file and jump to each match.
+**Requirements**: [13-CONTEXT.md](phases/13-search-within-diffs/13-CONTEXT.md)
+**Depends on:** Phase 12.3
+**Plans:** 1 plan
+
+Plans:
+- [x] 13-01 — Search the saved patch of the open draft and jump to each match.

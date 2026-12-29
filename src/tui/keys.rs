@@ -16,6 +16,8 @@ pub(super) enum Command {
     Reply,
     ToggleThread,
     Context,
+    Compare,
+    Viewed,
     Include,
     Discard,
     OpenPr,
@@ -41,18 +43,22 @@ pub(super) fn quits(key: &KeyEvent) -> bool {
 
 pub(super) enum WaitingKeys {
     Commands,
-    Queue,
+    Searchable,
     Search,
 }
 
 impl WaitingKeys {
     pub fn for_session(session: &Session) -> Self {
-        if session.on_draft() || session.confirming() || session.panel.is_some() {
-            Self::Commands
-        } else if session.search.is_some() {
+        if session.diff_prompt_open() || session.search.is_some() {
             Self::Search
+        } else if session.confirming()
+            || session.panel.is_some()
+            || session.filter_menu.is_some()
+            || (session.on_draft() && session.viewer.is_none())
+        {
+            Self::Commands
         } else {
-            Self::Queue
+            Self::Searchable
         }
     }
 
@@ -68,7 +74,7 @@ impl WaitingKeys {
         {
             return false;
         }
-        if matches!(self, Self::Queue) && key.code == KeyCode::Char('/') {
+        if matches!(self, Self::Searchable) && key.code == KeyCode::Char('/') {
             *self = Self::Search;
         }
         !matches!(self, Self::Search) && key.code == KeyCode::Char('q')
@@ -105,6 +111,8 @@ pub(super) fn on_key(session: &Session, key: KeyEvent) -> Command {
         KeyCode::Char('R') if session.in_diff() => Command::Reply,
         KeyCode::Char('X') if session.in_diff() => Command::ToggleThread,
         KeyCode::Char('G') if session.on_draft() => Command::RefreshThreads,
+        KeyCode::Char('C') if session.on_draft() => Command::Compare,
+        KeyCode::Char('V') if session.on_draft() => Command::Viewed,
         KeyCode::Char('O') if session.in_diff() => Command::OpenSource,
         KeyCode::Char(' ') if session.in_diff() => Command::Context,
         KeyCode::Char('e') if session.on_draft() => Command::Edit,

@@ -104,6 +104,14 @@ pub(super) fn screen(frame: &mut Frame<'_>, session: &mut Session, running: bool
     if let Some(report) = session.publication_report() {
         bottom(frame, &mut area, &sanitize(&report.text), p.teal.bold());
     }
+    if let Some(super::diff_search::DiffQuery::Prompt { text, .. }) = &session.diff_query {
+        bottom(
+            frame,
+            &mut area,
+            &sanitize(&format!("/{text}")),
+            p.orange.bold(),
+        );
+    }
     if let Some(notice) = session.notice().filter(|s| !s.is_empty()) {
         bottom(frame, &mut area, &sanitize(notice), p.orange.bold());
     }

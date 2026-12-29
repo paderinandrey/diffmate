@@ -59,5 +59,13 @@ pub(crate) fn normalize(
         }
         normalized.findings.push(record);
     }
+    for (index, fix) in output.fixed_findings.iter().enumerate() {
+        if !previous_ids.contains(&fix.previous_finding_id) || fix.evidence.trim().is_empty() {
+            normalized.warnings.push(format!(
+                "fixed finding {}: missing evidence or unknown previous finding; ignored",
+                index + 1
+            ));
+        }
+    }
     normalized
 }

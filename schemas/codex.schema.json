@@ -2,7 +2,7 @@
   "title": "diffmate review output",
   "type": "object",
   "additionalProperties": false,
-  "required": ["status", "limitation", "findings", "future_improvements"],
+  "required": ["status", "limitation", "findings", "fixed_findings", "future_improvements"],
   "properties": {
     "status": {
       "type": "string",
@@ -16,6 +16,18 @@
       "type": "array",
       "items": {
         "$ref": "#/$defs/finding"
+      }
+    },
+    "fixed_findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["previous_finding_id", "evidence"],
+        "properties": {
+          "previous_finding_id": { "type": "string", "minLength": 1 },
+          "evidence": { "type": "string", "minLength": 1 }
+        }
       }
     },
     "future_improvements": {

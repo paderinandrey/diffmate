@@ -1,4 +1,5 @@
 pub(crate) mod activity;
+pub(crate) mod comparison;
 pub(crate) mod decisions;
 pub(crate) mod finish;
 pub(crate) mod jobs;
@@ -17,6 +18,7 @@ pub(crate) mod runs;
 pub(crate) mod status;
 mod targets;
 pub(crate) mod thread_actions;
+mod viewed;
 
 use crate::error::Error;
 use crate::paths::{Paths, create_private_dir};

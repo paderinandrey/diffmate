@@ -48,8 +48,13 @@ impl Viewer {
                 ""
             };
             let name = self.current().label();
+            let viewed = if self.viewed.contains(&self.file) {
+                "[viewed] "
+            } else {
+                ""
+            };
             let title = format!(
-                "{} {}/{}  {name}  /  {mode}{context}",
+                "{} {}/{}  {viewed}{name}  /  {mode}{context}",
                 if self.active { ">" } else { " " },
                 self.file + 1,
                 self.files.len()
