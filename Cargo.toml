@@ -2,7 +2,7 @@
 name = "diffmate"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.100.1"
+rust-version = "1.101.0"
 publish = false
 
 [features]
@@ -15,15 +15,15 @@ required-features = ["crash-points"]
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
-jsonschema = { version = "0.66.1", default-features = false }
+jsonschema = { version = "0.67.0", default-features = false }
 ratatui = { version = "0.30.2", default-features = false, features = ["crossterm"] }
 rusqlite = { version = "0.44.0", features = ["bundled"] }
-rustix = { version = "1.1.6", default-features = false, features = ["std", "process"] }
+rustix = { version = "1.1.7", default-features = false, features = ["std", "process"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 syntect = { version = "5.3.0", default-features = false, features = ["default-syntaxes", "default-themes", "regex-fancy"] }
-thiserror = "2.0.21"
-tokio = { version = "1.54.2", default-features = false, features = ["rt", "macros", "process", "time", "io-util", "sync", "fs", "signal", "net"] }
+thiserror = "2.0.24"
+tokio = { version = "1.55.0", default-features = false, features = ["rt", "macros", "process", "time", "io-util", "sync", "fs", "signal", "net"] }
 toml = { version = "1.2.3", default-features = false, features = ["std", "parse", "serde"] }
 unicode-width = "0.2.3"
 
@@ -36,4 +36,4 @@ pedantic = { level = "warn", priority = -1 }
 [dev-dependencies]
 proptest = "1.12.0"
 tempfile = "3.27.0"
-tokio = { version = "1.54.2", features = ["test-util"] }
+tokio = { version = "1.55.0", features = ["test-util"] }
