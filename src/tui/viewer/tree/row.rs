@@ -6,10 +6,10 @@ impl Row {
     pub(super) fn draw(
         &self,
         frame: &mut Frame<'_>,
-        labels: Rect,
-        counts: Rect,
+        [labels, counts]: [Rect; 2],
         active: bool,
         known: bool,
+        viewed: bool,
         skin: Skin,
     ) {
         let p = skin.colors;
@@ -21,7 +21,7 @@ impl Row {
             p.text
         };
         frame.render_widget(
-            Paragraph::new(self.label_line(active, skin, labels.width)).style(style),
+            Paragraph::new(self.label_line(active, skin, labels.width, viewed)).style(style),
             labels,
         );
         let gh = if known {
@@ -36,10 +36,11 @@ impl Row {
         );
     }
 
-    fn label_line(&self, selected: bool, skin: Skin, width: u16) -> Line<'static> {
+    fn label_line(&self, selected: bool, skin: Skin, width: u16, viewed: bool) -> Line<'static> {
         let arrow = if selected { ">" } else { " " };
         let ascii = skin.icons == Icons::Ascii;
         let mark = match (self.file, self.folded, ascii) {
+            (Some(_), _, _) if viewed => "x",
             (Some(_), _, _) => " ",
             (_, true, true) => "+",
             (_, false, true) => "-",

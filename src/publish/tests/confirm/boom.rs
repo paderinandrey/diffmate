@@ -1,6 +1,6 @@
 use super::RUN;
 use crate::error::Error;
-use crate::gh::{Annotation, CheckRuns, DirectRequest, Discussion, Gh, PrMeta};
+use crate::gh::{Annotation, CheckRuns, Discussion, Gh, PrMeta};
 use crate::pr_url::PrRef;
 use std::future::{Future, ready};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -112,11 +112,6 @@ impl Gh for Boom {
         _: &PrRef,
         _: u64,
     ) -> impl Future<Output = Result<Vec<Annotation>, Error>> + Send {
-        miss()
-    }
-    fn search_review_requested(
-        &self,
-    ) -> impl Future<Output = Result<Vec<DirectRequest>, Error>> + Send {
         miss()
     }
     async fn current_login(&self) -> Result<String, Error> {

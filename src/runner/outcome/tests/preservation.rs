@@ -9,6 +9,7 @@ async fn a_successful_result_that_finished_first_keeps_its_draft() {
         status: ReviewStatus::NoFindings,
         limitation: None,
         findings: Vec::new(),
+        fixed_findings: Vec::new(),
         future_improvements: Vec::new(),
     };
     let outcome = AgentOutcome::Succeeded {

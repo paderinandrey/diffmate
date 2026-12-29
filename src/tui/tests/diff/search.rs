@@ -1,5 +1,5 @@
 use super::{open, sample, show};
-use ratatui::crossterm::event::KeyCode::{self, Char, Enter, Tab};
+use ratatui::crossterm::event::KeyCode::{self, Char, Enter, Home, Tab};
 
 fn typed(prefix: &[KeyCode], text: &str) -> Vec<KeyCode> {
     let mut keys = prefix.to_vec();
@@ -31,6 +31,51 @@ async fn diff_search_jumps_across_saved_patch() {
             .lines()
             .any(|line| line.contains('>') && line.contains("econd file")),
         "{wrapped}"
+    );
+}
+
+#[tokio::test]
+async fn diff_search_scrolls_unicode_code_and_long_hunk_headers_to_the_first_match() {
+    let (_dir, store) = open().await;
+    sample(&store).await;
+    let prefix = "é界e\u{301}".repeat(40);
+    let patch = super::PATCH
+        .replace("+3,3 @@", &format!("+3,3 @@ {prefix}target_header"))
+        .replace("    old_price();", &format!("{prefix}target_body()"));
+    store
+        .call(move |db| db.execute("UPDATE drafts SET review_patch=?1", [patch.as_bytes()]))
+        .await
+        .unwrap();
+
+    let mut keys = typed(&[Enter, Tab, Char('v'), Home], "TARGET");
+    let body = show(&store, &keys, 100).await;
+    assert!(body.contains("- target_body()"), "{body}");
+    assert!(body.contains("2 of 2"), "{body}");
+    keys.push(Char('n'));
+    let header = show(&store, &keys, 100).await;
+    assert!(
+        header.contains("target_header") && header.contains("1 of 2"),
+        "{header}"
+    );
+    keys.push(Char('N'));
+    let back = show(&store, &keys, 100).await;
+    assert!(
+        back.contains("- target_body()") && back.contains("2 of 2"),
+        "{back}"
+    );
+}
+
+#[tokio::test]
+async fn diff_search_new_prompt_replaces_the_previous_hits() {
+    let (_dir, store) = open().await;
+    sample(&store).await;
+    let mut keys = typed(&[Enter], "price");
+    keys.extend(typed(&[], "second"));
+    keys.push(Char('N'));
+    let text = show(&store, &keys, 100).await;
+    assert!(
+        text.contains("1 of 1") && text.contains("+ second file"),
+        "{text}"
     );
 }
 

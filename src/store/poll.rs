@@ -12,6 +12,11 @@ mod schedule;
 mod tests;
 mod tracking;
 
+pub(crate) struct ScanCoverage {
+    pub direct: bool,
+    pub own: bool,
+}
+
 pub(crate) struct Observation<T> {
     pub started: i64,
     pub value: T,
@@ -96,8 +101,18 @@ impl Store {
         debounce_ms: i64,
         process: &ProcessInfo,
     ) -> Result<(), Error> {
-        self.apply_scan(seen, absent, now_ms, debounce_ms, process, true)
-            .await
+        self.apply_scan(
+            seen,
+            absent,
+            now_ms,
+            debounce_ms,
+            process,
+            ScanCoverage {
+                direct: true,
+                own: true,
+            },
+        )
+        .await
     }
 
     pub async fn apply_scan(
@@ -107,14 +122,14 @@ impl Store {
         now_ms: i64,
         debounce_ms: i64,
         process: &ProcessInfo,
-        complete: bool,
+        coverage: ScanCoverage,
     ) -> Result<(), Error> {
         let (pid, started) = (process.pid, process.started_at_ms);
         self.call(move |conn| {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-            tracking::apply(&tx, &seen, &absent, now_ms)?;
+            tracking::apply(&tx, &seen, &absent, now_ms, coverage.direct)?;
             schedule::apply(&tx, &seen, &absent, now_ms, debounce_ms, pid, started)?;
-            if complete {
+            if coverage.direct && coverage.own {
                 let direct = seen.iter().filter(|s| s.value.own_author.is_none()).count();
                 super::activity::poll::success(&tx, now_ms, direct)?;
             }
@@ -138,7 +153,7 @@ impl Store {
                 rusqlite::params![head, now, target],
             )?;
             if closed {
-                tracking::close(&tx, target, now)?;
+                tracking::close(&tx, target, now, false)?;
             } else {
                 super::targets::clear_ref_cleanup(&tx, target)?;
             }

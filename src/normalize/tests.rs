@@ -57,6 +57,25 @@ fn an_out_of_hunk_anchor_moves_to_the_body_and_keeps_its_path() {
 }
 
 #[test]
+fn fixed_findings_require_evidence_and_a_previous_id() {
+    let review = serde_json::from_value(serde_json::json!({
+        "status": "no_findings", "findings": [], "limitation": null, "future_improvements": [],
+        "fixed_findings": [
+            {"previous_finding_id":"1.1","evidence":"Empty input now returns early."},
+            {"previous_finding_id":"1.2","evidence":" "},
+            {"previous_finding_id":"9.1","evidence":"Not this PR."}
+        ]
+    }))
+    .unwrap();
+    let known = HashSet::from(["1.1".to_string(), "1.2".to_string()]);
+    let result = normalize(&review, &index(), &known);
+    assert!(result.findings.is_empty());
+    assert_eq!(result.warnings.len(), 2);
+    assert!(result.warnings[0].contains("fixed finding 2:"));
+    assert!(result.warnings[1].contains("fixed finding 3:"));
+}
+
+#[test]
 fn an_unknown_previous_id_is_nulled_and_a_known_one_kept() {
     let findings = vec![
         finding(None, None, None, Some("9.1")),

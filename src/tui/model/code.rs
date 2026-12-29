@@ -6,6 +6,7 @@ use ratatui::crossterm::event::KeyCode;
 impl Session {
     pub(super) async fn attach_viewer(&mut self, store: &Store, draft: &DraftView) {
         self.action_report = None;
+        self.diff_query = None;
         self.filter_menu = None;
         self.list_filters = super::Filters::default();
         self.viewer = match Viewer::open(store, draft, self.skin.colors.text.fg.is_some()).await {
@@ -15,6 +16,31 @@ impl Session {
                 None
             }
         };
+    }
+
+    pub(in crate::tui) async fn toggle_viewed(
+        &mut self,
+        store: &Store,
+    ) -> Result<bool, crate::error::Error> {
+        let Some(id) = self.draft_id() else {
+            return Ok(false);
+        };
+        let Some(view) = &mut self.viewer else {
+            self.set_notice("No saved patch for this draft.".into());
+            return Ok(false);
+        };
+        let Some(file) = view.selected_file() else {
+            self.set_notice("Select a file in the tree or switch to code with Tab.".into());
+            return Ok(false);
+        };
+        let mark = !view.viewed.contains(&file);
+        store.set_viewed(id, file, mark).await?;
+        if mark {
+            view.viewed.insert(file);
+        } else {
+            view.viewed.remove(&file);
+        }
+        Ok(false)
     }
 
     pub(in crate::tui) fn in_diff(&self) -> bool {
@@ -35,7 +61,7 @@ impl Session {
             }
             return false;
         };
-        if matches!(key, Char('G' | 'H' | 'L')) {
+        if matches!(key, Char('G' | 'H' | 'L' | 'V' | 'C')) {
             return false;
         }
         if view.in_tree() || key == Char('f') {

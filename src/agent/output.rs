@@ -56,9 +56,18 @@ pub(crate) struct OutputFinding {
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub(crate) struct FixedFinding {
+    pub previous_finding_id: String,
+    pub evidence: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct ReviewOutput {
     pub status: ReviewStatus,
     pub limitation: Option<String>,
     pub findings: Vec<OutputFinding>,
+    #[serde(default)]
+    pub fixed_findings: Vec<FixedFinding>,
     pub future_improvements: Vec<String>,
 }

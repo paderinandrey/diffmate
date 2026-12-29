@@ -1,27 +1,17 @@
 use super::model::Session;
-use super::viewer::QueryPlace;
+use super::viewer::{QueryPlace, hits::QueryHits};
 use ratatui::crossterm::event::KeyCode;
 
 const UNAVAILABLE: &str = "Diff unavailable for this draft. Run review --force to capture it.";
 
-pub(super) struct DiffQuery {
-    pub(super) text: String,
-    pub(super) open: bool,
-    pub(super) remembered: bool,
-    pub(super) anchor: QueryPlace,
-    pub(super) landed: Option<Landed>,
-}
-
-pub(super) struct Landed {
-    pub(super) file: usize,
-    pub(super) cursor: usize,
-    pub(super) horizontal: usize,
-    pub(super) place: QueryPlace,
+pub(super) enum DiffQuery {
+    Prompt { text: String, anchor: QueryPlace },
+    Matches(QueryHits),
 }
 
 impl Session {
     pub(super) fn diff_prompt_open(&self) -> bool {
-        self.diff_query.as_ref().is_some_and(|query| query.open)
+        matches!(self.diff_query, Some(DiffQuery::Prompt { .. }))
     }
 
     pub(super) fn diff_query_key(&mut self, code: KeyCode) -> bool {
@@ -37,13 +27,8 @@ impl Session {
                 self.open_diff_query();
                 true
             }
-            KeyCode::Char('n' | 'N')
-                if self
-                    .diff_query
-                    .as_ref()
-                    .is_some_and(|query| query.remembered) =>
-            {
-                self.step_diff_query(code == KeyCode::Char('N'));
+            KeyCode::Char('n' | 'N') if matches!(self.diff_query, Some(DiffQuery::Matches(_))) => {
+                self.jump_diff_query(code == KeyCode::Char('N'));
                 true
             }
             _ => false,
@@ -59,12 +44,9 @@ impl Session {
             self.set_notice(UNAVAILABLE.into());
             return;
         };
-        self.diff_query = Some(DiffQuery {
+        self.diff_query = Some(DiffQuery::Prompt {
             text: String::new(),
-            open: true,
-            remembered: false,
             anchor,
-            landed: None,
         });
         self.set_notice("/".into());
     }
@@ -75,23 +57,20 @@ impl Session {
             return;
         }
         if code == KeyCode::Enter {
-            self.commit_diff_query();
+            self.jump_diff_query(false);
             return;
         }
-        let Some(query) = self.diff_query.as_mut() else {
+        let Some(DiffQuery::Prompt { text, .. }) = &mut self.diff_query else {
             return;
         };
         match code {
             KeyCode::Backspace => {
-                query.text.pop();
+                text.pop();
             }
-            KeyCode::Char(ch) => query.text.push(ch),
+            KeyCode::Char(ch) => text.push(ch),
             _ => return,
         }
-        let text = self
-            .diff_query
-            .as_ref()
-            .map_or(String::new(), |query| query.text.clone());
-        self.set_notice(format!("/{text}"));
+        let notice = format!("/{text}");
+        self.set_notice(notice);
     }
 }

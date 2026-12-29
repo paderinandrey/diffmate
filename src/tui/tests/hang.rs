@@ -1,8 +1,6 @@
 use super::queue::HEAD;
 use crate::error::Error;
-use crate::gh::{
-    Annotation, CheckRuns, CreatedReview, DirectRequest, Discussion, Gh, PrMeta, ReviewRequest,
-};
+use crate::gh::{Annotation, CheckRuns, CreatedReview, Discussion, Gh, PrMeta, ReviewRequest};
 use crate::pr_url::PrRef;
 use std::future::Future;
 
@@ -51,11 +49,6 @@ impl Gh for Hang {
         _: &PrRef,
         _: u64,
     ) -> impl Future<Output = Result<Vec<Annotation>, Error>> + Send {
-        miss()
-    }
-    fn search_review_requested(
-        &self,
-    ) -> impl Future<Output = Result<Vec<DirectRequest>, Error>> + Send {
         miss()
     }
     fn current_login(&self) -> impl Future<Output = Result<String, Error>> + Send {

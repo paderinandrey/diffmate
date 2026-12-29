@@ -1,7 +1,5 @@
 use crate::error::Error;
-use crate::gh::{
-    Annotation, CheckRuns, CreatedReview, DirectRequest, Discussion, Gh, PrMeta, ReviewRequest,
-};
+use crate::gh::{Annotation, CheckRuns, CreatedReview, Discussion, Gh, PrMeta, ReviewRequest};
 use crate::pr_url::PrRef;
 use std::sync::Mutex;
 
@@ -93,9 +91,6 @@ impl Gh for Fake {
         unused()
     }
     fn annotations(&self, _: &PrRef, _: u64) -> std::future::Ready<Result<Vec<Annotation>, Error>> {
-        unused()
-    }
-    fn search_review_requested(&self) -> std::future::Ready<Result<Vec<DirectRequest>, Error>> {
         unused()
     }
     fn current_login(&self) -> std::future::Ready<Result<String, Error>> {

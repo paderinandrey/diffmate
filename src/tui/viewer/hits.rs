@@ -1,53 +1,108 @@
+use super::Viewer;
 use super::file::File;
-use super::search::{QueryHit, QueryPlace};
+use super::search::{Position, QueryPlace};
+use unicode_width::UnicodeWidthStr;
 
-pub(super) fn next_hit(
-    hits: &[QueryHit],
-    files: &[File],
-    place: QueryPlace,
-    reverse: bool,
-) -> Option<usize> {
-    if hits.is_empty() {
-        return None;
-    }
-    let order = tree_order(files);
-    let here = rank(place, &order);
-    let step = if reverse {
-        hits.iter()
-            .rposition(|hit| rank(place_of(hit), &order) < here)
-    } else {
-        hits.iter()
-            .position(|hit| rank(place_of(hit), &order) > here)
-    };
-    Some(step.unwrap_or(if reverse { hits.len() - 1 } else { 0 }))
+pub(super) struct QueryHit {
+    pub(super) place: QueryPlace,
+    pub(super) column: usize,
 }
 
-pub(in crate::tui) fn place_of(hit: &QueryHit) -> QueryPlace {
-    if hit.path {
-        QueryPlace::OnPath { file: hit.file }
-    } else {
-        QueryPlace::OnLine {
-            file: hit.file,
-            row: hit.row,
+pub(in crate::tui) struct QueryHits {
+    pub(super) items: Vec<QueryHit>,
+    pub(super) index: usize,
+    file_rank: Vec<usize>,
+}
+
+impl Viewer {
+    pub(in crate::tui) fn query_hits(&self, needle: &str, anchor: QueryPlace) -> Option<QueryHits> {
+        let needle = needle.to_ascii_lowercase();
+        let mut text = String::new();
+        let mut items = Vec::new();
+        let mut file_rank = vec![0; self.files.len()];
+        for (rank, file) in tree_order(&self.files).enumerate() {
+            file_rank[file] = rank;
+            let item = &self.files[file];
+            if [item.old.as_deref(), item.new.as_deref()]
+                .into_iter()
+                .flatten()
+                .any(|path| {
+                    text.clear();
+                    text.push_str(path);
+                    text.make_ascii_lowercase();
+                    text.contains(&needle)
+                })
+            {
+                items.push(QueryHit {
+                    place: QueryPlace {
+                        file,
+                        position: Position::Path,
+                    },
+                    column: 0,
+                });
+            }
+            for (row, source) in item.rows.iter().enumerate() {
+                text.clear();
+                for span in &source.code.spans {
+                    text.push_str(&span.content);
+                }
+                text.make_ascii_lowercase();
+                if let Some(byte) = text.find(&needle) {
+                    items.push(QueryHit {
+                        place: QueryPlace {
+                            file,
+                            position: Position::Line(row),
+                        },
+                        column: text[..byte].width(),
+                    });
+                }
+            }
+        }
+        if items.is_empty() {
+            return None;
+        }
+        let mut hits = QueryHits {
+            items,
+            index: 0,
+            file_rank,
+        };
+        hits.seek(anchor, false);
+        Some(hits)
+    }
+}
+
+impl QueryHits {
+    pub(in crate::tui) fn counter(&self) -> String {
+        format!("{} of {}", self.index + 1, self.items.len())
+    }
+
+    pub(in crate::tui) fn advance(&mut self, view: &Viewer, reverse: bool) {
+        if !view.on_hit(&self.items[self.index]) {
+            self.seek(view.query_place(), reverse);
+            return;
+        }
+        if reverse {
+            self.index = self.index.checked_sub(1).unwrap_or(self.items.len() - 1);
+        } else {
+            self.index = (self.index + 1) % self.items.len();
         }
     }
-}
 
-fn rank(place: QueryPlace, order: &[usize]) -> (usize, u8, usize) {
-    let file = match place {
-        QueryPlace::BeforeFile { file }
-        | QueryPlace::OnPath { file }
-        | QueryPlace::OnLine { file, .. } => file,
-    };
-    let ord = order.iter().position(|&index| index == file).unwrap_or(0);
-    match place {
-        QueryPlace::BeforeFile { .. } => (ord, 0, 0),
-        QueryPlace::OnPath { .. } => (ord, 1, 0),
-        QueryPlace::OnLine { row, .. } => (ord, 2, row),
+    fn seek(&mut self, place: QueryPlace, reverse: bool) {
+        let rank = |place: QueryPlace| (self.file_rank[place.file], place.position);
+        let here = rank(place);
+        self.index = if reverse {
+            self.items
+                .partition_point(|hit| rank(hit.place) < here)
+                .checked_sub(1)
+                .unwrap_or(self.items.len() - 1)
+        } else {
+            self.items.partition_point(|hit| rank(hit.place) <= here) % self.items.len()
+        };
     }
 }
 
-pub(super) fn tree_order(files: &[File]) -> Vec<usize> {
+fn tree_order(files: &[File]) -> impl Iterator<Item = usize> {
     let mut paths: Vec<_> = files
         .iter()
         .enumerate()
@@ -61,26 +116,5 @@ pub(super) fn tree_order(files: &[File]) -> Vec<usize> {
         })
         .collect();
     paths.sort_unstable();
-    paths.into_iter().map(|(_, index)| index).collect()
-}
-
-pub(super) fn path_matches(file: &File, needle: &str) -> bool {
-    [file.old.as_deref(), file.new.as_deref()]
-        .into_iter()
-        .flatten()
-        .any(|path| !path.is_empty() && match_at(path, needle).is_some())
-}
-
-pub(super) fn line_text(line: &ratatui::text::Line<'_>) -> String {
-    line.spans
-        .iter()
-        .map(|span| span.content.as_ref())
-        .collect()
-}
-
-pub(super) fn match_at(text: &str, needle: &str) -> Option<usize> {
-    if needle.is_empty() {
-        return None;
-    }
-    text.to_ascii_lowercase().find(&needle.to_ascii_lowercase())
+    paths.into_iter().map(|(_, index)| index)
 }

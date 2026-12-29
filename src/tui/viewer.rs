@@ -28,6 +28,7 @@ use std::collections::HashSet;
 
 pub(super) struct Viewer {
     files: Vec<File>,
+    pub(super) viewed: HashSet<usize>,
     tree: Option<tree::Tree>,
     pub(super) threads: Option<Threads>,
     pub(super) filters: super::filters::Filters,
@@ -62,6 +63,7 @@ impl Viewer {
         };
         let mut viewer =
             tokio::task::spawn_blocking(move || Box::new(Self::build(data, colors))).await?;
+        viewer.viewed = store.viewed(draft.id).await?;
         viewer.follow(draft, 0);
         Ok(Some(viewer))
     }
@@ -84,6 +86,7 @@ impl Viewer {
         }
         Self {
             files,
+            viewed: HashSet::new(),
             tree: None,
             threads: data.threads,
             filters: super::filters::Filters::default(),

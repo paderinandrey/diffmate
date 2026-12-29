@@ -38,7 +38,11 @@ impl Viewer {
             ..labels
         };
         if pane.height >= 3 {
-            let header = format!(" Changed files  {}", self.files.len());
+            let header = format!(
+                " Changed files  {}  /  {} viewed",
+                self.files.len(),
+                self.viewed.len()
+            );
             frame.render_widget(Paragraph::new(header).style(p.accent.bold()), labels);
             let header = if self.filters.github() {
                 "    AI  Matches"
@@ -79,7 +83,15 @@ impl Viewer {
         {
             let row = &tree.rows[row];
             let active = i == tree.cursor;
-            row.draw(frame, labels, counts, active, self.threads.is_some(), skin);
+            let viewed = row.file.is_some_and(|file| self.viewed.contains(&file));
+            row.draw(
+                frame,
+                [labels, counts],
+                active,
+                self.threads.is_some(),
+                viewed,
+                skin,
+            );
             labels.y += 1;
             counts.y += 1;
         }

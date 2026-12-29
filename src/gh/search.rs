@@ -3,13 +3,14 @@ mod parse;
 #[cfg(test)]
 mod tests;
 
+use super::SearchResults;
 use crate::error::Error;
 use std::future::Future;
 
-const PAGE: u32 = 100;
-const CAP: u32 = 1_000;
+const PAGE: usize = 100;
+const CAP: usize = 1_000;
 
-pub(super) fn search_args(limit: u32, qualifier: &str) -> [String; 8] {
+pub(super) fn search_args(limit: usize, qualifier: &str) -> [String; 8] {
     [
         "search".into(),
         "prs".into(),
@@ -25,21 +26,20 @@ pub(super) fn search_args(limit: u32, qualifier: &str) -> [String; 8] {
 pub(super) async fn search_review_requested<T, F, Fut>(
     state: &mut T,
     mut fetch: F,
-) -> Result<Vec<super::DirectRequest>, Error>
+) -> Result<SearchResults, Error>
 where
-    F: FnMut(&mut T, u32) -> Fut + Send,
+    F: FnMut(&mut T, usize) -> Fut + Send,
     Fut: Future<Output = Result<Vec<u8>, Error>> + Send,
 {
     let mut limit = PAGE;
     loop {
         let page = parse::parse_page(&fetch(state, limit).await?)?;
-        if !full(page.len, limit) || limit >= CAP {
-            return Ok(page.kept);
+        if page.len != limit || limit == CAP {
+            return Ok(SearchResults {
+                complete: page.len < limit && page.kept.len() == page.len,
+                hits: page.kept,
+            });
         }
         limit += PAGE;
     }
-}
-
-fn full(len: usize, limit: u32) -> bool {
-    u32::try_from(len).is_ok_and(|len| len == limit)
 }

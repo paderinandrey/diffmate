@@ -1,4 +1,5 @@
 mod actions;
+mod comparison;
 mod files;
 mod filters;
 mod local;
@@ -10,6 +11,7 @@ mod search_prompt;
 mod source;
 mod threads;
 mod tree;
+mod viewed;
 mod writes;
 
 use super::queue::{key, open, seed};

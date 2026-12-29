@@ -13,7 +13,7 @@ mod stop;
 pub(crate) mod supervisor;
 
 use crate::store::records::Metrics;
-pub(crate) use output::{ReviewOutput, ReviewStatus, Severity, Side};
+pub(crate) use output::{FixedFinding, ReviewOutput, ReviewStatus, Severity, Side};
 pub(crate) use request::AgentRequest;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

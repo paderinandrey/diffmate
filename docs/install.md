@@ -86,6 +86,22 @@ The shell expands `$UID`. `$UID` must not appear inside the plist.
 launchctl bootstrap gui/$UID ~/Library/LaunchAgents/dev.diffmate.watch.plist
 ```
 
+## Managing watch
+
+`diffmate service status` shows the launchd state, PID, autostart setting,
+last successful GitHub poll and running jobs. It reads local state without
+starting `watch`, upgrading the database or contacting GitHub.
+
+- `diffmate service stop` unloads the agent for this login session. Killing
+  the process alone lets `KeepAlive` restart it.
+- `diffmate service disable` prevents autostart on future logins. It does
+  not stop a running agent. Use both commands to keep `watch` off.
+- `diffmate service enable` restores autostart without starting the agent.
+- `diffmate service start` starts the installed agent now. Enable it first
+  if autostart is disabled.
+
+These commands manage the macOS LaunchAgent, not a foreground `diffmate watch`.
+
 ## After login
 
 The reboot check is manual. This phase does not reboot the machine.
@@ -131,6 +147,10 @@ The five-second read timeout also applies to review request searches,
 PR lookups, reconciliation, and comment sync. A search timeout leaves
 tracking unchanged. A sync timeout schedules another attempt, and a
 reconciliation timeout leaves the publication outcome unknown.
+
+A search that reaches 1,000 results or skips malformed entries is incomplete.
+Valid requests still count for tracking, but an omission from an incomplete
+search cannot undo a discard. The Activity Log keeps the last complete poll.
 
 ### Automatic retries before review
 
@@ -386,6 +406,40 @@ unresolved GitHub thread, revealing hidden threads. Both pairs follow
 the diff across files and wrap at the ends. Detached threads keep their
 labels. These commands read the snapshot without contacting GitHub.
 
+### Reviewing another push
+
+Press `V` on a file in the tree or in the code pane to toggle its viewed
+mark. The tree shows an `x` and a count. Marks are local to the draft.
+A new review carries a mark forward only if the file's saved patch,
+including its paths and Git metadata, is byte-for-byte unchanged. The
+last file of a truncated patch never carries a mark across reviews.
+
+Press `C` in a draft, the tree or the diff to compare reviews. The
+findings tab compares with the last successful review of this PR:
+
+- **New** findings have no valid link to the previous review.
+- **Remaining** findings link to an earlier finding. They still need a
+  decision, even if you already decided on the earlier finding.
+- **Fixed** shows the agent's explanation of the code change that fixed
+  an earlier issue. A link to a continuing finding takes precedence.
+- **Uncertain** means the issue was not repeated and there is no usable
+  evidence of a fix. A dropped finding, a resolved discussion or another
+  review of the same commit does not prove that the code changed.
+
+Tab switches to the code changes between the previous **different**
+reviewed commit and the open draft's commit. The comparison uses local
+Git objects, never a newer unreviewed push. If a commit is unavailable,
+you can still compare findings. Use `,` and `.` for files, arrows or
+Page Up and Page Down to scroll, and `C` or Esc to go back. Nothing in
+the comparison changes a decision or appears in the published review.
+
+### Searching the saved patch
+
+Press `/` in a draft, the tree or code. Type a literal query and press
+Enter. Search covers paths, hunk headers and saved code lines, not expanded
+context or discussions. Only ASCII letters ignore case. Use `n` and `N`
+to move forward and back, wrapping in file-tree order. Esc cancels input.
+
 ### Review filters
 
 Press `F` from the findings list, diff or file tree. Use Up or Down to
@@ -417,6 +471,9 @@ and submission cover the whole draft. If a filter hides undecided findings,
 | --- | --- |
 | Tab or Esc | Return to findings |
 | `f` | Browse the changed-file tree |
+| `V` | Mark or unmark the selected file as viewed |
+| `C` | Compare reviews and switch tabs with Tab |
+| `/`, `n` / `N` | Search the saved patch, then move to the next or previous match |
 | `F` / `0` | Open review filters or reset them |
 | `{` / `}` | Previous or next inline AI finding |
 | `t` / `T` | Next or previous open or filtered GitHub thread |
@@ -515,8 +572,8 @@ still update the thread between them.
 ## Update
 
 Close older `tui` and `review` processes before restarting `watch` with
-the new binary. The first command that opens a v11 database for writing
-saves `diffmate.db.v11-backup` beside it before migrating to v12. Older
+the new binary. The first command that opens a v12 database for writing
+saves `diffmate.db.v12-backup` beside it before migrating to v13. Older
 versions get a backup with their original version number. Runs from before v9
 retain Grok as the reviewer with the CLI default model. The
 `status` and `doctor` commands do not migrate the database.
@@ -531,9 +588,8 @@ launchctl kickstart -k gui/$UID/dev.diffmate.watch
 
 ## Remove
 
-```text
-launchctl bootout gui/$UID/dev.diffmate.watch
-```
+Run `diffmate service stop` and `diffmate service disable`. Remove the
+plist from your dotfiles if you no longer want the LaunchAgent installed.
 
 ## Empty the logs
 

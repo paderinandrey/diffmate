@@ -631,7 +631,7 @@ impl Session {
             if self
                 .panel
                 .as_ref()
-                .is_some_and(super::panel::Panel::is_preview)
+                .is_some_and(|p| p.is_preview() || p.is_comparison())
                 && self
                     .displayed_draft()
                     .is_some_and(|old| !old.same_content(&draft))
@@ -643,6 +643,8 @@ impl Session {
                 self.attach_viewer(store, &draft).await;
                 self.focus = 0;
                 self.scroll = 0;
+            } else if let Some(view) = &mut self.viewer {
+                view.viewed = store.viewed(draft.id).await?;
             }
             self.screen = Screen::Draft(draft.into());
         } else {

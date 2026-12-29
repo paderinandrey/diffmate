@@ -28,6 +28,7 @@ pub(super) fn apply(
     seen: &[Observation<SeenRequest>],
     absent: &[Observation<(PrRef, Absent)>],
     now: i64,
+    direct_complete: bool,
 ) -> rusqlite::Result<()> {
     for observation in seen {
         let row = &observation.value;
@@ -35,7 +36,7 @@ pub(super) fn apply(
     }
     for observation in absent {
         let (pr, kind) = &observation.value;
-        miss(tx, pr, kind, now)?;
+        miss(tx, pr, kind, now, direct_complete)?;
     }
     Ok(())
 }
@@ -72,18 +73,26 @@ fn see(tx: &Transaction, row: &SeenRequest, now: i64) -> rusqlite::Result<()> {
     Ok(())
 }
 
-fn miss(tx: &Transaction, pr: &PrRef, kind: &Absent, now: i64) -> rusqlite::Result<()> {
+fn miss(
+    tx: &Transaction,
+    pr: &PrRef,
+    kind: &Absent,
+    now: i64,
+    direct_complete: bool,
+) -> rusqlite::Result<()> {
     let Some(id) = target_id(tx, pr)? else {
         return Ok(());
     };
     match kind {
         Absent::Skip => Ok(()),
         Absent::Ineligible => revoke(tx, id, now),
-        Absent::Closed { .. } => close(tx, id, now),
+        Absent::Closed { .. } => close(tx, id, now, direct_complete),
         Absent::Open { .. } => {
             crate::store::targets::clear_ref_cleanup(tx, id)?;
-            tx.execute("UPDATE targets SET request_seen = 0 WHERE id = ?1", [id])
-                .map(drop)
+            if direct_complete {
+                tx.execute("UPDATE targets SET request_seen = 0 WHERE id = ?1", [id])?;
+            }
+            Ok(())
         }
     }
 }
@@ -100,11 +109,17 @@ pub(super) fn revoke(tx: &Transaction, id: TargetId, now: i64) -> rusqlite::Resu
     Ok(())
 }
 
-pub(super) fn close(tx: &Transaction, id: TargetId, now: i64) -> rusqlite::Result<()> {
+pub(super) fn close(
+    tx: &Transaction,
+    id: TargetId,
+    now: i64,
+    direct_complete: bool,
+) -> rusqlite::Result<()> {
     tx.execute(
-        "UPDATE targets SET tracking = 'untracked', request_seen = 0, own_author = NULL, watch_for_closure=0
+        "UPDATE targets SET tracking = 'untracked', own_author = NULL, watch_for_closure=0,
+         request_seen = CASE WHEN tracking = 'tracked' OR ?2 THEN 0 ELSE request_seen END
          WHERE id = ?1 AND (tracking = 'tracked' OR own_author IS NOT NULL OR watch_for_closure=1)",
-        [id],
+        params![id, direct_complete],
     )?;
     tx.execute(
         "INSERT INTO pending_ref_cleanup (target_id) VALUES (?1) ON CONFLICT DO NOTHING",

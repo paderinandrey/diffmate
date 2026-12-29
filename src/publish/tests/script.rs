@@ -1,8 +1,6 @@
 use super::support::cell;
 use crate::error::Error;
-use crate::gh::{
-    Annotation, CheckRuns, CreatedReview, DirectRequest, Discussion, Gh, PrMeta, ReviewRequest,
-};
+use crate::gh::{Annotation, CheckRuns, CreatedReview, Discussion, Gh, PrMeta, ReviewRequest};
 use crate::pr_url::PrRef;
 use crate::store::Store;
 use std::future::{Future, ready};
@@ -89,11 +87,6 @@ impl Gh for Script {
     ) -> impl Future<Output = Result<Vec<Annotation>, Error>> + Send {
         miss()
     }
-    fn search_review_requested(
-        &self,
-    ) -> impl Future<Output = Result<Vec<DirectRequest>, Error>> + Send {
-        miss()
-    }
     fn create_review(
         &self,
         _: &PrRef,
@@ -148,11 +141,6 @@ impl Gh for Plain {
         _: &PrRef,
         _: u64,
     ) -> impl Future<Output = Result<Vec<Annotation>, Error>> + Send {
-        miss()
-    }
-    fn search_review_requested(
-        &self,
-    ) -> impl Future<Output = Result<Vec<DirectRequest>, Error>> + Send {
         miss()
     }
 }

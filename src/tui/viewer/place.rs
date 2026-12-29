@@ -1,22 +1,27 @@
-use super::search::QueryPlace;
+use super::search::{Position, QueryPlace};
 use super::{Entry, Viewer};
 
 impl Viewer {
     pub(in crate::tui) fn query_place(&self) -> QueryPlace {
-        if self.expanded.is_some() || self.entries.is_empty() || self.cursor >= self.entries.len() {
-            return QueryPlace::BeforeFile { file: self.file };
+        let position = if self.expanded.is_some() {
+            Position::BeforeFile
+        } else {
+            self.entries
+                .get(..=self.cursor)
+                .and_then(|rows| rows.iter().rev().find_map(code_index))
+                .map_or(Position::BeforeFile, Position::Line)
+        };
+        QueryPlace {
+            file: self.file,
+            position,
         }
-        let row = self.entries[..=self.cursor].iter().rev().find_map(|entry| {
-            let Entry::Code(pair) = entry else {
-                return None;
-            };
-            pair.right.or(pair.left)
-        });
-        row.map_or(QueryPlace::BeforeFile { file: self.file }, |row| {
-            QueryPlace::OnLine {
-                file: self.file,
-                row,
-            }
-        })
+    }
+}
+
+fn code_index(entry: &Entry) -> Option<usize> {
+    if let Entry::Code(pair) = entry {
+        pair.right.or(pair.left)
+    } else {
+        None
     }
 }

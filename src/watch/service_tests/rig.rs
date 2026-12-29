@@ -88,11 +88,16 @@ impl Rig {
     }
 
     pub fn deps(&self, hold: bool) -> Deps<FakeGit, Remote, Bot> {
+        let empty = crate::gh::SearchResults {
+            hits: Vec::new(),
+            complete: true,
+        };
         Deps {
             git: FakeGit::default(),
             gh: Remote {
                 posts: Arc::clone(&self.posts),
-                requests: std::sync::Mutex::default(),
+                requests: std::sync::Mutex::new(empty.clone()),
+                authored: empty,
                 closed: std::sync::Mutex::default(),
                 hang: false,
                 slow_search: false,

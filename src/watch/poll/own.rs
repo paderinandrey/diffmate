@@ -38,9 +38,13 @@ pub(super) async fn append<H: Gh>(
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
+    let mut failure = None;
     for batch in repos.chunks(20) {
-        let hits = read_with_timeout("own PR search", gh.search_authored(batch)).await?;
-        for hit in hits {
+        let search = read_with_timeout("own PR search", gh.search_authored(batch)).await?;
+        if !search.complete {
+            failure = Some(super::incomplete_search("own PR search"));
+        }
+        for hit in search.hits {
             if policy.tracks_own(&hit.pr)
                 && !requested(&hit.pr)
                 && !known.iter().any(|t| {
@@ -54,10 +58,9 @@ pub(super) async fn append<H: Gh>(
         }
     }
     if candidates.is_empty() {
-        return Ok(());
+        return failure.map_or(Ok(()), Err);
     }
     let login = read_with_timeout("api user", gh.current_login()).await?;
-    let mut failure = None;
     for pr in candidates {
         let started = now_ms();
         let meta = match verified_view(gh, &pr).await {

@@ -1,4 +1,5 @@
 mod activity;
+mod comparison;
 mod content;
 mod help;
 mod view;
@@ -8,6 +9,7 @@ use ratatui::{crossterm::event::KeyCode, style::Style, text::Line};
 
 enum Kind {
     Activity(Box<activity::Feed>),
+    Comparison(Box<comparison::Changes>),
     Help,
     Preview,
     History(String),
@@ -91,9 +93,15 @@ impl Panel {
     pub fn handle(&mut self, code: KeyCode, width: usize, height: usize) -> bool {
         if matches!(code, KeyCode::Esc | KeyCode::Char('?'))
             || (self.is_preview() && code == KeyCode::Char('p'))
+            || (self.is_comparison() && code == KeyCode::Char('C'))
             || (matches!(self.kind, Kind::History(_)) && code == KeyCode::Char('H'))
         {
             return true;
+        }
+        if let Kind::Comparison(changes) = &mut self.kind
+            && changes.handle(code, height)
+        {
+            return false;
         }
         if let Kind::Activity(feed) = &mut self.kind {
             feed.scroll(code, width, height);

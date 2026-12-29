@@ -6,7 +6,7 @@ use crate::app::ProcessInfo;
 use crate::error::Error;
 use crate::gh::{DirectRequest, Gh, PrMeta};
 use crate::pr_url::PrRef;
-use crate::store::poll::{Absent, KnownTarget, Observation, SeenRequest};
+use crate::store::poll::{Absent, KnownTarget, Observation, ScanCoverage, SeenRequest};
 use crate::store::{Store, now_ms};
 
 pub(super) async fn once<H: Gh>(
@@ -15,19 +15,19 @@ pub(super) async fn once<H: Gh>(
     settings: &crate::config::Settings,
     process: &ProcessInfo,
 ) -> Result<(), Error> {
-    let hits = crate::gh::read_with_timeout("search prs", gh.search_review_requested()).await?;
+    let direct = crate::gh::read_with_timeout("search prs", gh.search_review_requested()).await?;
     let known = store.poll_targets().await?;
-    let (mut seen, mut absent) = present(gh, &known, &hits).await;
+    let (mut seen, mut absent) = present(gh, &known, &direct.hits).await;
     let authored = Box::pin(own::append(
         gh,
         &settings.review,
         &known,
-        &hits,
+        &direct.hits,
         &mut seen,
         &mut absent,
     ))
     .await;
-    absent.extend(missing(gh, &known, &hits, &seen).await);
+    absent.extend(missing(gh, &known, &direct.hits, &seen).await);
     let debounce_ms = i64::try_from(settings.debounce().as_millis()).unwrap_or(i64::MAX);
     store
         .apply_scan(
@@ -36,10 +36,24 @@ pub(super) async fn once<H: Gh>(
             now_ms(),
             debounce_ms,
             process,
-            authored.is_ok(),
+            ScanCoverage {
+                direct: direct.complete,
+                own: authored.is_ok(),
+            },
         )
         .await?;
+    if !direct.complete {
+        return Err(incomplete_search("search prs"));
+    }
     authored
+}
+
+fn incomplete_search(operation: &str) -> Error {
+    Error::Command {
+        program: "gh",
+        args: operation.into(),
+        detail: "incomplete results: search limit reached or invalid entries".into(),
+    }
 }
 
 async fn missing<H: Gh>(

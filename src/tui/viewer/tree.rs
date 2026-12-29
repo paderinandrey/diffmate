@@ -45,6 +45,13 @@ impl Viewer {
         }
     }
 
+    pub(in crate::tui) fn selected_file(&self) -> Option<usize> {
+        if let Some(tree) = &self.tree {
+            return tree.rows[tree.visible[tree.cursor]].file;
+        }
+        (self.active && !self.files[self.file].name.is_empty()).then_some(self.file)
+    }
+
     pub fn in_tree(&self) -> bool {
         self.tree.is_some()
     }
