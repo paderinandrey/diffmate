@@ -300,10 +300,16 @@ or Esc to cancel. The queue also supports `j` and `k` for down and up.
 
 In a draft, `k` keeps a finding. `[` and `]` jump between undecided
 findings. The progress bar counts every decision, including dropped findings.
+`No findings.` means the reviewer reported no issues. It does not mean
+that CI passed.
+
+`What wasn't checked` lists any limitation the reviewer reported.
+The explanation is private by default (`Not in review`). Press `i` to
+include it in the GitHub review (`Included in review`) or to remove it again.
+
 Press `p` for a read-only preview of the review body and inline comments.
 It omits dropped and undecided findings and hides the internal tracking
-markers. A limitation only appears in the review body if you included it.
-Use the arrows, Page Up, Page Down, Home or End to scroll.
+markers. Use the arrows, Page Up, Page Down, Home or End to scroll.
 
 Esc returns to the draft. Once all decisions are made, `a` approves,
 `r` requests changes and `c` comments. On a current draft these keys

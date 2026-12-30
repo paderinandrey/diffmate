@@ -46,7 +46,14 @@ pub(super) fn draft(session: &Session, draft: &DraftView, focus: usize) -> Strin
                 " R reply   X {state}   Enter fold   t/T threads   G refresh   F filters\n Tab findings   H history   f files   v layout   g threads   ? help"
             );
         }
-        return " Tab findings   f files   V viewed   F filters   , . file   v layout   g threads   G refresh   Enter fold   Space context   O editor\n k keep   d drop   e edit   [ ] undecided   { } AI   t/T threads   C compare   p preview   ? help".into();
+        let decisions = if draft.findings.is_empty() {
+            ""
+        } else {
+            "k keep   d drop   e edit   [ ] undecided   { } AI   "
+        };
+        return format!(
+            " Tab findings   f files   V viewed   F filters   , . file   v layout   g threads   G refresh   Enter fold   Space context   O editor\n {decisions}t/T threads   C compare   p preview   ? help"
+        );
     }
     let mut keys = String::from(" F filters   ");
     if session.viewer.is_some() {
@@ -71,9 +78,9 @@ pub(super) fn draft(session: &Session, draft: &DraftView, focus: usize) -> Strin
     }
     if draft.limitation.is_some() {
         keys.push_str(if draft.included {
-            "i exclude limit   "
+            "i exclude limitation   "
         } else {
-            "i include limit   "
+            "i include limitation   "
         });
     }
     keys.push_str("p preview   H history   C compare   L activity   ? help   Esc back");

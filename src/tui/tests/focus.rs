@@ -20,11 +20,11 @@ async fn future_notes_can_be_focused_and_quit_writes_nothing() {
     );
     let limit = [KeyCode::Enter, KeyCode::Down, KeyCode::Down];
     let (_, focused) = frame(&store, &limit, 12).await;
-    assert!(marked(&focused, "Limitation"), "{focused:?}");
+    assert!(marked(&focused, "What wasn't checked"), "{focused:?}");
     let down = [KeyCode::Enter, KeyCode::Down, KeyCode::Down, KeyCode::Down];
     let (_, focused) = frame(&store, &down, 12).await;
     assert!(marked(&focused, "note one"), "{focused:?}");
-    assert!(!marked(&focused, "Limitation"), "{focused:?}");
+    assert!(!marked(&focused, "What wasn't checked"), "{focused:?}");
     let jobs = count(&store, "SELECT count(*) FROM jobs").await;
     let publications = count(&store, "SELECT count(*) FROM publications").await;
     frame(&store, &[KeyCode::Enter, KeyCode::Char('q')], 12).await;

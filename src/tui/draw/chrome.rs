@@ -29,7 +29,13 @@ pub(super) fn draw(frame: &mut Frame<'_>, area: &mut Rect, session: &Session) {
             .filter(|f| f.decision != "undecided")
             .count();
         let right = if total == 0 {
-            "No findings ".to_owned()
+            if session.viewer.as_ref().is_some_and(|view| {
+                view.in_tree() || (view.active && !super::dual_pane(area.width, view))
+            }) {
+                "No findings ".to_owned()
+            } else {
+                String::new()
+            }
         } else {
             let bar = if area.width >= 76 {
                 skin.progress(decided, total)

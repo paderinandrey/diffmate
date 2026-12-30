@@ -8,6 +8,7 @@ use ratatui::style::Style;
 use ratatui::style::Stylize;
 use ratatui::text::Line;
 use ratatui::widgets::Paragraph;
+use unicode_width::UnicodeWidthStr;
 
 pub(super) fn screen(
     frame: &mut Frame<'_>,
@@ -24,8 +25,11 @@ pub(super) fn screen(
     let width = usize::from(area.width);
     let mut rows = Vec::new();
     let mut selected = 0..0;
-    if draft.findings.is_empty() && !draft.diff_truncated {
+    if draft.findings.is_empty() {
         rows.push(Line::styled("No findings.", p.text.bold()));
+        if area.height >= 4 && (draft.limitation.is_some() || !draft.future.is_empty()) {
+            rows.push(Line::default());
+        }
     }
     if !draft.findings.is_empty()
         && !draft
@@ -102,12 +106,7 @@ pub(super) fn screen(
 fn revision(frame: &mut Frame<'_>, mut area: Rect, draft: &DraftView, skin: Skin) -> Rect {
     let p = skin.colors;
     if draft.diff_truncated && area.height > 0 {
-        let warning = if draft.findings.is_empty() {
-            format!("{}{}No findings.", super::DIFF_WARNING, skin.separator())
-        } else {
-            super::DIFF_WARNING.to_owned()
-        };
-        let warning = Paragraph::new(warning).style(p.orange).bold();
+        let warning = Paragraph::new(super::DIFF_WARNING).style(p.orange).bold();
         frame.render_widget(warning, Rect { height: 1, ..area });
         area.y += 1;
         area.height -= 1;
@@ -128,7 +127,12 @@ fn revision(frame: &mut Frame<'_>, mut area: Rect, draft: &DraftView, skin: Skin
             Some(label) => format!("{revision}{gap}{}", sanitize(label)),
             None => revision,
         };
-        let lines = super::wrapped(&revision, area.width, 1 + u16::from(area.height >= 6));
+        let label = "PR revision";
+        let lines = if label.len() + gap.width() + revision.width() <= usize::from(area.width) {
+            Line::from(vec![label.into(), gap.into(), revision.into()]).into()
+        } else {
+            super::wrapped(&revision, area.width, 1 + u16::from(area.height >= 6))
+        };
         let height = u16::try_from(lines.height()).unwrap_or(1);
         frame.render_widget(Paragraph::new(lines).style(style), Rect { height, ..area });
         area.y = area.y.saturating_add(height);
@@ -166,11 +170,16 @@ pub(super) fn past_findings(draft: &DraftView, focus: usize) -> Option<super::Pl
 }
 
 fn limitation_line(text: &str, included: bool, chosen: bool, skin: Skin) -> String {
-    let suffix = if included { " included" } else { " (private)" };
+    let sharing = if included {
+        "Included in review"
+    } else {
+        "Not in review"
+    };
     format!(
-        "{} {} Limitation: {}{suffix}",
+        "{} {} What wasn't checked{}{sharing}\n{}",
         mark(chosen),
         skin.symbol(Icon::Warning),
+        skin.separator(),
         sanitize(text)
     )
 }

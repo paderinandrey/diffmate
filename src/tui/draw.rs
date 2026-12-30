@@ -125,6 +125,10 @@ pub(super) fn screen(frame: &mut Frame<'_>, session: &mut Session, running: bool
     Window::empty()
 }
 
+fn dual_pane(width: u16, view: &super::viewer::Viewer) -> bool {
+    width >= 110 && !(view.active && view.paired)
+}
+
 fn diff(frame: &mut Frame<'_>, area: &mut Rect, session: &mut Session) -> bool {
     let p = session.skin.colors;
     if let Some(draft) = session.displayed_draft().cloned()
@@ -134,7 +138,7 @@ fn diff(frame: &mut Frame<'_>, area: &mut Rect, session: &mut Session) -> bool {
             view.tree_screen(frame, *area, &draft, session.skin);
             return true;
         }
-        let dual = area.width >= 110 && !(view.active && view.paired);
+        let dual = dual_pane(area.width, view);
         if dual || view.active {
             let left = if dual { area.width.min(160) * 2 / 5 } else { 0 };
             if view.active && !dual && area.height > 1 {

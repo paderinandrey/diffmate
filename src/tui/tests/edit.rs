@@ -169,7 +169,10 @@ async fn i_includes_the_limitation_without_starting_an_editor() {
     let (tmp, store, _) = draft(false).await;
     let keys = [KeyCode::Enter, KeyCode::Char('k'), KeyCode::Char('K')];
     let text = shown(&store, &tmp.path().join("cache"), None, &keys).await;
-    assert!(text.contains("Limitation: missing CI"), "{text}");
+    assert_eq!(text.matches("No findings").count(), 1, "{text}");
+    assert!(text.contains("What wasn't checked") && text.contains("missing CI"), "{text}");
+    assert!(text.contains("Not in review") && text.contains("i include limitation"), "{text}");
+    assert!(!text.contains("k keep") && !text.contains("d drop") && !text.contains("e edit"), "{text}");
     assert_eq!(cell(&store, "SELECT CAST(count(*) AS TEXT) FROM findings").await, "0");
     let (tmp, store, bin) = draft(true).await;
     let marker = tmp.path().join("ran");
@@ -177,12 +180,13 @@ async fn i_includes_the_limitation_without_starting_an_editor() {
     let cache = tmp.path().join("cache");
     let include = [KeyCode::Enter, KeyCode::Char('i')];
     let text = shown(&store, &cache, Some(&touch), &include).await;
-    assert!(text.contains("Limitation: missing CI included"), "{text}");
+    assert!(text.contains("Included in review") && text.contains("missing CI"), "{text}");
+    assert!(text.contains("i exclude limitation"), "{text}");
     assert!(!marker.exists(), "i started the editor");
     let flag = "SELECT CAST(limitation_included AS TEXT) FROM drafts";
     assert_eq!(cell(&store, flag).await, "1");
     let text = shown(&store, &cache, Some(&touch), &include).await;
-    assert!(!text.contains(" included"), "{text}");
+    assert!(text.contains("Not in review") && !text.contains("Included in review"), "{text}");
     assert_eq!(cell(&store, flag).await, "0");
     store.call(|conn| conn.execute("UPDATE drafts SET limitation = NULL", [])).await.unwrap();
     let text = shown(&store, &cache, Some(&touch), &include).await;

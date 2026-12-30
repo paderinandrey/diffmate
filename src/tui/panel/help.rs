@@ -26,7 +26,7 @@ impl Panel {
                     "k / d               Keep / drop finding",
                     "K                   Keep remaining findings",
                     "e                   Edit finding or note",
-                    "i                   Toggle limitation",
+                    "i                   Include or exclude what wasn't checked in the review",
                     "p                   Preview the draft",
                     "C                   Compare reviews; Tab switches to code",
                     "Esc                 Return to queue",

@@ -66,8 +66,15 @@ async fn a_truncated_diff_is_visible_even_with_no_findings_or_limitation() {
         })
         .await
         .unwrap();
-    for height in [6, 14] {
-        let (text, _) = frame(&store, &[KeyCode::Enter], height).await;
+    for (width, height) in [(160, 6), (160, 14), (48, 6)] {
+        let drawn = run_scripted(
+            &store,
+            &[key(KeyCode::Enter)],
+            TestBackend::new(width, height),
+        )
+        .await
+        .unwrap();
+        let text = text_of(&drawn);
         assert!(text.contains("No findings."), "{text}");
         assert!(text.contains("diff.patch was truncated"), "{text}");
     }
@@ -113,9 +120,15 @@ async fn enter_opens_the_draft_and_esc_restores_the_queue() {
     let anchored = text.find("src/a.rs:4").unwrap();
     let loose = text.find("(no file)").unwrap();
     assert!(anchored < loose, "{text}");
-    assert!(text.contains("current: head 0123456789ab"), "{text}");
+    assert!(
+        text.contains("PR revision") && text.contains("current: head 0123456789ab"),
+        "{text}"
+    );
     assert!(text.contains("anchored body"), "{text}");
-    assert!(text.contains("Limitation: missing CI"), "{text}");
+    assert!(
+        text.contains("What wasn't checked") && text.contains("missing CI"),
+        "{text}"
+    );
     assert!(
         text.contains("note one") && text.contains("note two"),
         "{text}"
@@ -126,7 +139,7 @@ async fn enter_opens_the_draft_and_esc_restores_the_queue() {
         notes.into_iter().all(|line| !line.contains("undecided")),
         "{rows:?}"
     );
-    assert!(!marked(&rows, "Limitation"), "{rows:?}");
+    assert!(!marked(&rows, "What wasn't checked"), "{rows:?}");
 
     let back_keys = [KeyCode::Down, KeyCode::Enter, KeyCode::Esc];
     let (back, back_rows) = frame(&store, &back_keys, 8).await;
@@ -221,5 +234,5 @@ async fn down_reaches_a_limitation_below_the_last_finding() {
     let shown = [KeyCode::Enter, KeyCode::Down, KeyCode::Down, KeyCode::Down];
     let (shown, rows) = frame(&store, &shown, 4).await;
     assert!(shown.contains("HIDDEN-LIMIT"), "{shown}");
-    assert!(marked(&rows, "Limitation"), "{rows:?}");
+    assert!(marked(&rows, "What wasn't checked"), "{rows:?}");
 }

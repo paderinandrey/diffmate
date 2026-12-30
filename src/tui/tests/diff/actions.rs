@@ -3,6 +3,27 @@ use crate::tui::tests::{fake::Fake, publish, queue::HEAD};
 use ratatui::crossterm::event::KeyCode::{Char, Down, Enter, Esc, Tab};
 
 #[tokio::test]
+async fn a_diff_without_findings_only_offers_navigation_and_review_actions() {
+    let (_dir, store) = open().await;
+    sample(&store).await;
+    store
+        .call(|db| db.execute_batch("DELETE FROM findings; UPDATE runs SET result = 'no_findings'"))
+        .await
+        .unwrap();
+    for width in [100, 160] {
+        let text = show(&store, &[Enter, Tab], width).await;
+        assert_eq!(text.matches("No findings").count(), 1, "{text}");
+        assert!(
+            text.contains("V viewed") && text.contains("t/T threads"),
+            "{text}"
+        );
+        for unavailable in ["k keep", "d drop", "e edit", "[ ] undecided", "{ } AI"] {
+            assert!(!text.contains(unavailable), "{text}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn decisions_from_a_comment_use_its_own_id_and_side() {
     let (_dir, store) = open().await;
     sample(&store).await;
