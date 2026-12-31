@@ -460,18 +460,18 @@ async fn dispatch<H: crate::gh::Gh, G: crate::git::Git>(
     if input.quit_now(&key.key) {
         return Ok(true);
     }
+    let shown = session.presented.as_ref();
     if !matches!(input, keys::WaitingKeys::Search)
-        && !session
-            .presented
-            .as_ref()
-            .is_some_and(|shown| shown.accepts(session, &key))
+        && !shown.is_some_and(|frame| frame.accepts(session, &key))
     {
         let message = if session.confirming() {
             "the confirmation changed; choose again"
-        } else if session.on_draft() {
+        } else if !session.on_draft() {
+            "the queue changed; choose again"
+        } else if shown.is_some_and(|frame| !frame.same_draft(session)) {
             "the open draft changed"
         } else {
-            "the queue changed; choose again"
+            "Key ignored. Check the selection and try again."
         };
         session.set_notice(message.into());
         return Ok(false);

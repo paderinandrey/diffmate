@@ -34,6 +34,32 @@ async fn press(session: &mut Session, store: &Store, paths: &Paths, codes: &[Key
 }
 
 #[tokio::test]
+async fn queued_mark_after_navigation_asks_to_retry_without_changing_the_file() {
+    use KeyCode::{Char, Up};
+
+    let (tmp, store) = open().await;
+    super::diff::sample(&store).await;
+    let paths = paths(&tmp);
+    let mut session = shown(&store, &paths.lock()).await;
+    press(&mut session, &store, &paths, &[Char('f')]).await;
+    session.note_window(80, 8);
+    press(&mut session, &store, &paths, &[Up]).await;
+    session.note_window(80, 8);
+
+    press(&mut session, &store, &paths, &[Up, Char('V')]).await;
+    assert_eq!(
+        session.notice(),
+        Some("Key ignored. Check the selection and try again.")
+    );
+    assert!(store.viewed(1).await.unwrap().is_empty());
+
+    session.note_window(80, 8);
+    press(&mut session, &store, &paths, &[Char('V')]).await;
+    assert!(store.viewed(1).await.unwrap().contains(&1));
+    assert_eq!(session.notice(), None);
+}
+
+#[tokio::test]
 async fn queued_approve_drops_when_the_draft_changes() {
     let (tmp, store) = open().await;
     publish::seed(&store).await;
@@ -187,6 +213,7 @@ async fn queued_approve_needs_a_redraw_after_a_concurrent_edit_to_the_same_draft
     session.reload(&store).await.unwrap();
     assert_eq!(session.draft_id(), Some(1));
     assert!(!press(&mut session, &store, &paths, &[KeyCode::Char('a')]).await);
+    assert_eq!(session.notice(), Some("the open draft changed"));
     assert_eq!(
         queue::count(&store, "SELECT count(*) FROM publications").await,
         0

@@ -50,11 +50,15 @@ impl Presented {
             && self.modal == Self::modal(session)
             && self.publication.as_ref() == session.publication_report()
             && self.focus == session.draft().map(|(_, focus)| focus)
-            && match (&self.draft, session.displayed_draft()) {
-                (None, None) => true,
-                (Some(old), Some(new)) => Arc::ptr_eq(old, new) || old.same_content(new),
-                _ => false,
-            }
+            && self.same_draft(session)
+    }
+
+    pub fn same_draft(&self, session: &Session) -> bool {
+        match (&self.draft, session.displayed_draft()) {
+            (None, None) => true,
+            (Some(old), Some(new)) => Arc::ptr_eq(old, new) || old.same_content(new),
+            _ => false,
+        }
     }
 
     pub fn accepts(&self, session: &Session, key: &Captured) -> bool {
