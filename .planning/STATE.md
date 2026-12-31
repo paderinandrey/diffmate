@@ -6,10 +6,10 @@ current_phase: 13
 current_phase_name: Search within diffs
 status: completed
 stopped_at: Phase 13 complete — no further phase scheduled
-last_updated: "2026-12-31T02:26:46.416Z"
+last_updated: "2026-12-31T02:41:25.000Z"
 last_activity: 2026-12-31
-last_activity_desc: Phase 13 verified; v1.3 and v1.4 features accepted
-state_head: a57fa903cfb76efe137b33e7b28613120ec57353
+last_activity_desc: Updated the review specification and reconciled the v1.0 ledger
+state_head: 7ec8383f477983a69a9d6b031f377e5bc4a9f3f3
 progress:
   total_phases: 1
   completed_phases: 1
@@ -34,7 +34,7 @@ Phase: 13 (Search within diffs) — complete
 Plan: [13-01](phases/13-search-within-diffs/13-01-PLAN.md)
 Progress: 100% (1/1 plans complete)
 Status: [Verified](phases/13-search-within-diffs/13-VERIFICATION.md) · [Acceptance passed](phases/13-search-within-diffs/13-UAT.md)
-Last activity: 2026-12-31 — Phase 13 verified; v1.3 and v1.4 features accepted
+Last activity: 2026-12-31 — Updated the review specification and reconciled the v1.0 ledger
 
 [Large reviews and repeat reviews](ROADMAP.md#milestones) landed together in [PR #31](https://github.com/paderinandrey/diffmate/pull/31). Phase 13 was the search plan for v1.3. Viewed files, code comparison and the v1.4 finding groups were accepted alongside it, without additional numbered plans.
 
@@ -202,11 +202,10 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-31T02:26:46.416Z
+Last session: 2026-12-31T02:41:25.000Z
 Stopped at: Phase 13 complete — no further phase scheduled
 Resume file: None
 
 ## Operator Next Steps
 
-- The owner decides whether to add the accepted behavior to [SPEC.md](../SPEC.md). Until then, use the [Phase 13 decisions](phases/13-search-within-diffs/13-CONTEXT.md) for search and the [repeat review guide](../docs/install.md#reviewing-another-push) for the tested comparison behavior.
-- Review the older entries in [WINDOWS.md](WINDOWS.md) separately. No Phase 13 acceptance checks remain open.
+- No outstanding acceptance checks. [SPEC.md](../SPEC.md#reviewing-a-draft) covers the accepted review behavior. The [v1.0 ledger](WINDOWS.md) has no open entries.

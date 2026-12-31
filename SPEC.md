@@ -1,6 +1,6 @@
 # diffmate
 
-diffmate prepares a draft code review for every pull request where I am a requested reviewer. An agent reviews the PR in an isolated git worktree. I read the findings, edit them, and submit the review myself.
+diffmate prepares a draft for every pull request where my review is directly requested. An agent reviews the changes using an isolated git worktree or the context prepared from it. I read the findings alongside the code, compare revisions after a push, edit the findings, and submit the review myself.
 
 ## Goals
 
@@ -20,12 +20,13 @@ diffmate prepares a draft code review for every pull request where I am a reques
 
 ## Concepts
 
-- **Target:** a pull request, identified by `owner/repo#number`. Created by a manual run or by a direct review request.
+- **Target:** a pull request, identified by `owner/repo#number`. Created by a manual run, a direct review request, or discovery of an [opted-in own PR](#own-pull-requests).
 - **Tracking:** whether `watch` reviews new heads of a target automatically. Separate from how the target was created.
 - **Request seen:** whether the last successful poll found my direct review request on the target. Used to detect a re-request. A failed poll does not change it.
 - **Revision:** what a run reviewed: head SHA and merge-base SHA, plus the base tip SHA as metadata. The merge-base is computed between the PR head and the applicable base tip. For a merged PR the tip is the historical base SHA from GitHub.
 - **Run:** one agent review of one revision. A target has many runs over time. A new run never overwrites an earlier one.
 - **Draft:** the editable result of a successful run, stored in SQLite: findings, limitation, and future improvements. A successful run has exactly one draft. The agent's original output is kept unchanged next to my edits.
+- **Saved patch:** the exact `diff.patch` prepared for that run. It belongs to the draft, even when the PR moves to another head. Searching it never fetches newer code.
 - **Finding:** one issue reported by the agent, with a stable finding ID assigned by diffmate: `severity`, `path`, `line`, `side`, `title`, `body`, and an optional `previous_finding_id`. A finding with `line: null` has no diff anchor and goes into the review body, still naming its `path` when known.
 - **Decision:** my verdict on a finding: `undecided`, `kept`, `edited`, or `dropped`. Every new finding starts `undecided`, including one with a valid `previous_finding_id`; decisions are never inherited. The TUI shows the earlier finding's decision next to it as a hint.
 - **Comment link:** the GitHub review comment ID and review thread ID an inline published finding became. Established once by comment sync.
@@ -34,6 +35,7 @@ diffmate prepares a draft code review for every pull request where I am a reques
 - **Future improvements:** up to two non-blocking notes from the agent. Shown in the TUI, editable, and published in the review body under a "Future improvements" heading.
 - **Publication:** one attempt to submit a draft to GitHub as a review with the event I choose: `APPROVE`, `REQUEST_CHANGES`, or `COMMENT`. It has a stable publication ID, created when I confirm sending and before any GitHub call. It stores a snapshot of what is sent: the event, the selected findings as edited, the limitation if included, and the future improvements.
 - **Job:** a unit of runner work stored in SQLite: `review`, `publish`, `reconcile`, or `sync`. Any process may enqueue a job; only the runner executes it.
+- **Thread action:** a reply, resolution, or reopening of one GitHub discussion. I confirm it separately from publication. Only the runner can send it.
 
 ## States
 
@@ -162,7 +164,7 @@ Job × publication for a `publish` job, including crashes. "Recovery" means the 
 ## Concurrency
 
 - The runner is the process that holds an exclusive OS file lock (`flock`) on `~/Library/Application Support/diffmate/runner.lock`. The OS releases the lock when the process exits. A PID file alone is never treated as a lock.
-- Only the runner runs agents, performs recovery and cleanup, fetches into clones, publishes, reconciles, and syncs comments.
+- Only the runner runs agents, performs recovery and cleanup, fetches into clones, publishes, reconciles, syncs comments, and sends confirmed thread actions.
 - Any process may read SQLite and make read-only GitHub calls. `status` never performs recovery.
 - SQLite runs in WAL mode so readers do not block the runner.
 - The agent runs as a separate subprocess. While it runs, the runner keeps serving its job queue: publication, reconciliation, and comment sync jobs touch only GitHub and SQLite, never clones or worktrees, so they do not wait for a 15-minute review.
@@ -180,13 +182,13 @@ Recovery runs every time a process becomes the runner, before it executes any jo
 
 ### One model for every process
 
-- `review <url>` and `tui` never act directly. They enqueue a job and then try to take the lock.
+- For runner work, `review <url>` and `tui` enqueue a job or a confirmed thread action and then try to take the lock.
   - If they get it, they become the runner: they perform recovery, run the jobs they are responsible for, and release the lock.
   - If they do not, they wait for their job's result in SQLite and keep retrying the lock while they wait. If the runner exits before their job is done, the next process to get the lock becomes the runner.
 - Which jobs a runner executes:
-  - `watch`: every job.
+  - `watch`: every job and confirmed thread action.
   - `review`: only its own job or the job it attached to, whether or not the process that created that job is still running. Orphaned jobs and the automatic backlog are left to `watch`, so a manual `review` never starts by working through a backlog of 15-minute runs.
-  - `tui`: never `review` jobs. While it holds the lock it serves every `publish`, `reconcile`, and `sync` job, including orphaned ones, so a publication left `pending` by a closed `tui` is picked up by the next `tui` even without `watch`. It shows clearly that it is acting as the runner, so a waiting `review` does not look stuck. A re-run requested in `tui` with no `watch` running is enqueued, and `tui` explains that `diffmate review` or `diffmate watch` must run it.
+  - `tui`: never `review` jobs. While it holds the lock it serves `publish`, `reconcile`, and `sync` jobs and confirmed thread actions, including orphaned work. The next `tui` can pick up a pending publication even without `watch`. The TUI shows when it acts as the runner. A re-run requested without `watch` stays queued, and the TUI explains that `diffmate review` or `diffmate watch` must run it.
 - So a queued job never waits without an executor while `watch` runs or while a process waiting for it is alive. An orphaned `review` job waits for `watch`, or for a later `review` of the same target that attaches to it. An orphaned `publish`, `reconcile`, or `sync` job runs on `watch` or the next `tui`.
 - `watch` is the runner for as long as it runs. If the lock is held when it starts, it logs that and retries the lock with pauses instead of exiting, so launchd does not restart it in a loop. It exits cleanly on a termination signal while waiting.
 - `review <url>` enqueues its job and either runs its own or attached job or waits, retrying the lock with pauses. In one SQLite transaction it looks for an active `review` job of the same target, whoever created it (for example, a re-run requested in `tui`):
@@ -209,6 +211,7 @@ Recovery runs every time a process becomes the runner, before it executes any jo
 All diffmate data lives in its own directories. My working copies are never used.
 
 - State: SQLite at `~/Library/Application Support/diffmate/diffmate.db`.
+- New drafts retain the saved patch and the GitHub discussion snapshot, when available, after cleanup. The database and backups can contain private code, discussions and replies. Older drafts without a patch still open as lists. `review --force` creates a new draft rather than filling an old one from a later checkout.
 - Repositories: one bare clone per repo at `~/Library/Application Support/diffmate/repos/<owner>/<repo>.git`, cloned from the PR's base repository. For each run diffmate fetches the PR head into `refs/diffmate/pull/<n>/head` and the base branch into `refs/diffmate/base/<branch>`, from that repository; this covers PRs from forks. For merged PRs the historical base is fetched by full object ID into `refs/diffmate/pull/<n>/base`. The refs keep the objects safe from `git gc` while a target is open. A run works only from the SHAs recorded in its revision, so a later fetch that moves these refs does not change the input of a run in progress.
 - Worktrees: detached at the head SHA, at `~/Library/Caches/diffmate/runs/<run-id>/worktree`.
 - Agent input files: `~/Library/Caches/diffmate/runs/<run-id>/context/`.
@@ -230,15 +233,23 @@ diffmate runs git itself, with fixed arguments and a controlled environment:
 diffmate collects everything the agent needs, because the agent has no GitHub access. It writes these files into the run's context directory:
 
 - `pr.md`: title, description, author, base and head branch, head SHA, merge-base SHA.
-- `diff.patch`: `git diff --no-ext-diff --no-textconv <merge-base> <head>`.
+- `diff.patch`: `git diff --no-ext-diff --no-textconv <merge-base> <head>`. If it exceeds 1 MiB, cut back to a file or hunk boundary and prepend a truncation notice. Show a local warning that the agent saw only part of the patch.
 - `discussion.md`: PR comments and review threads, with resolved threads marked.
 - `ci.md`: check runs for the head SHA with their conclusion, plus annotations of failed checks.
-- `previous.json`: from the latest successful earlier run on this target, if any: each original finding with its finding ID, and separately my decision on it and its thread status. Thread statuses of linked findings are read fresh through GraphQL right before the run. Dropped findings count as rebutted.
+- `previous.json`: the latest successful earlier run on this target, even if it reviewed the same head. Include its run ID and head SHA, each original finding with its ID, and separately my decision and its thread status. Read linked statuses fresh through GraphQL. If no such run exists, record that the context is unavailable.
 - `rules/`: `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, and `REVIEW.md` from the repository root, read at the merge-base, so the PR cannot change its own review rules.
 
 Every file states when its data is unavailable or truncated. Missing CI data is written as "CI status unknown", never as passing.
 
 ## Agent contract
+
+### Repeat reviews
+
+The selected reviewer checks the whole supplied patch. A continuing issue names its `previous_finding_id` from `previous.json`. Clear an unknown ID with a warning and treat the finding as new. Do not repeat a dropped finding or an issue from a resolved discussion without new evidence.
+
+When the reviewed head changed, the agent can report a fix in `fixed_findings` with the earlier `previous_finding_id` and a sentence of `evidence` identifying the code change that removed the issue. Omit dropped findings, continuing issues and speculative fixes. An empty array means no fixes reported. The [local schema](schemas/review.schema.json) also accepts an absent array; the [Codex schema](schemas/codex.schema.json) requires it.
+
+Only current `findings` determine `status`. A run with fixes but no current findings is `no_findings`. Fix assessments are for [comparison](#comparing-reviews) only. They neither reopen GitHub discussions nor enter a publication.
 
 ### Reviewer selection
 
@@ -278,24 +289,68 @@ The default review agent is the `grok` CLI, version 1.0.77 or newer. diffmate do
   3. the payload for the chosen mode matches the full local review schema, using draft 2020-12;
   4. `status` agrees with whether `findings` is empty.
 - Any failed check makes the run `failed`.
-- Normalization after a successful run, each recorded as a warning on the run:
-  - a finding whose `line` is not inside a hunk of `diff.patch` is moved to the review body with `line` and `side` set to `null`;
-  - a `previous_finding_id` that does not refer to a finding in `previous.json` is set to `null`, and the finding is treated as new.
+- A finding whose `line` is not inside a hunk of `diff.patch` moves to the review body with `line` and `side` set to `null`. Record a warning on the run.
 - The run stores `total_cost_usd` and `duration_ms` from the result envelope.
 - Timeout: 15 minutes by default. Hitting it makes the run `failed (timeout)`.
 - Process group: the agent starts in its own process group (on Unix, `Command::process_group(0)`), so a terminal Ctrl-C reaches only diffmate and only diffmate stops the agent. On cancellation or timeout diffmate sends SIGTERM to the group, then SIGKILL after a bounded wait, and waits for its direct child to exit. This covers descendants that stay in the group, such as `rg`; diffmate makes no guarantee for processes that create their own group.
 - Outcome classification: the stop reason is stored before any signal is sent, and it takes precedence over the exit code: timeout → `failed (timeout)`, planned stop → `failed (interrupted: shutdown)`, Ctrl-C on the runner → `failed (interrupted: user_cancel)`. Only without a stored reason do the exit code and result envelope decide.
+
+## Reviewing a draft
+
+Open the most recent successful draft for the last known head if one exists. Otherwise open the latest successful draft for the PR. Show the reviewed commit, freshness and any truncation warning.
+
+`Tab` switches between findings and code. `f` opens the changed-file tree. The left side of the patch is the recorded merge base and the right side is the reviewed head. `Space` expands context and `O` opens a private read-only copy in `$EDITOR` from those local commits. Missing Git objects must not prevent reading the saved patch.
+
+`F` filters findings by severity and discussions by status or opening author. `0` clears the filters. Filtering never changes the code, decision totals, preview or publication scope. If a filter hides undecided findings, disable `K` rather than keeping them unseen.
+
+A buffered key must not act on a selection I have not seen. If navigation invalidates a key before redraw, ignore it and show `Key ignored. Check the selection and try again.` Retrying after redraw applies to the visible selection. Reserve the draft-change warning for an actual replacement or concurrent edit.
+
+### Searching the saved patch
+
+- `/` opens a prompt from findings, code or the tree. Without a patch, show the unavailable notice instead. In the queue, `/` still searches by repository or PR number.
+- Match literal substrings, ignoring case only for ASCII letters. Search every saved file in tree order, including folded folders. Scroll position, unified or side-by-side layout, filters, folded comments and thread visibility do not affect the set of hits.
+- Count one path hit per file if either nonempty path matches, then one hit per matching hunk header, added, removed or context line. Repeated occurrences on one line count once. Do not search gutters, line numbers, diff prefixes, rendered labels, findings, discussions, interface text or lines loaded by `Space`.
+- Typing does not move the cursor. `Enter` starts after the position captured by `/`, or at the selected file in the tree, and wraps. Empty input keeps the prompt open without searching. A miss shows `No matches` and keeps the prompt and selection. `Esc` cancels only the prompt.
+- A hit closes the prompt, tree and expanded context. Open the matching file without changing the layout. Reveal the matching row and scroll horizontally to its first match. A path hit opens the first row at column zero. The counter uses the hit's position from the start of the patch in tree order, so the first jump can be `2 of 3`.
+- `n` and `N` move forward and backward from the current cursor, wrapping at either end. Switching panes keeps the search. Starting a new `/`, closing the draft or replacing it clears the old hits. Without a search, `n` keeps its normal meaning and cannot start a review from the code pane.
+
+### Viewed files
+
+`V` in the tree or code toggles a local mark on one file, never a folder. Persist marks with the draft and show the count in the tree. A new draft inherits marks from the previous successful review of this target only for byte-identical file patches, including paths and Git metadata. File order does not matter. Exclude the last file of either truncated patch from inheritance. Changing a mark never changes an earlier draft, a finding decision or GitHub state.
+
+### Comparing reviews
+
+`C` opens a read-only comparison from findings, code or the tree. Show a notice if there is no earlier successful review of this PR. Ignore failed runs. `Tab` switches between two comparisons with different baselines:
+
+- **Findings:** compare against the immediately preceding successful run, including a re-run on the same commit. Show the previous decision as a hint. Every current finding still starts `undecided`.
+- **Code:** skip earlier runs on the same head. Use the most recent successful review of a **different** head as the base for a local Git diff against the open draft's head. Never substitute a merge base or an unreviewed push. If no different head exists or the local diff fails or times out, explain why and keep findings available.
+
+| Group | Rule |
+| --- | --- |
+| New | A current finding has no valid link to the previous run. |
+| Remaining | A current finding links to a previous one. This takes precedence over any claim that the issue was fixed. |
+| Fixed (agent assessment) | A previous finding has no continuing link, was not dropped, and has nonblank `fixed_findings` evidence for its ID on a different head. Show the evidence. |
+| Uncertain | Any other previous finding without a continuing link. Omission, a resolved thread or a re-run on the same head does not establish a fix. Ignore evidence for unrelated IDs. |
+
+`C` or `Esc` returns to the draft. Comparing does not enqueue a review, change decisions or viewed marks, or send anything to GitHub.
+
+### GitHub discussions
+
+- `G` refreshes discussions without a new review. Keep the current view on failure or cancellation. Closing or replacing the draft discards the refresh. Never anchor a refreshed thread to code on a different or unknown head.
+- `R` composes a reply in `$EDITOR`; `X` proposes resolving or reopening a thread. Preview the account, PR, commit and discussion. Cancel is selected by default. Confirmation queues a separate action in SQLite that can outlive the TUI. Allow only one pending action per draft or thread.
+- Before sending, the runner checks the draft, account, pending reviews, head, permissions and complete thread contents. Use the same credential for checks and write. A changed or incomplete thread blocks the action. These checks and the GitHub write are separate requests.
+- Recovery leaves queued actions for the runner, fails interrupted checks without sending, and marks interrupted sends `unknown`. Never automatically retry an unconfirmed write. `H` shows this PR's action history across drafts without reply text.
 
 ## Publication
 
 The steps below are the `publish` job. The publication, with its ID, was created in state `pending` when I confirmed sending. Steps 1 and 2 repeat the checks `tui` already made, because the state may have changed in between.
 
 1. The draft has no `submitted` publication, and no other publication of the target is `pending`, `sending`, or `unknown`.
-2. Every finding has a decision other than `undecided`. The TUI offers a shortcut that marks all remaining undecided findings `kept`.
+2. Every finding has a decision other than `undecided`, including findings hidden by [review filters](#reviewing-a-draft). `K` keeps the remaining undecided findings only when none of them are hidden.
 3. diffmate fetches the PR head and checks it against the SHA I confirmed (property 2).
-4. diffmate lists my reviews on the PR. If I have a pending review, publication stops with a message (property 7).
+4. diffmate checks the current login and lists my reviews on the PR. If I have a pending review, publication stops with a message (property 7). Otherwise repeat the head check from step 3 immediately before sending.
 
-   Early exits: if step 1, 2, or 4 fails, the publication becomes `abandoned` with the reason and the job `failed`. A transient GitHub error in steps 3 or 4 is retried a limited number of times before it counts as a failure; no POST has happened yet. If step 3 finds a different head, the job ends `needs_confirmation`, and the publication stays `pending` until I confirm again or decline. See "Transitions".
+   If either head check finds a different SHA, the job enters `needs_confirmation` and the publication stays `pending` until I confirm again or decline. Retry transient GitHub read errors up to `max_retries` times before treating them as failures. Any failed check ends the job as `failed` and the publication as `abandoned` with the reason. No POST has happened yet. See [Transitions](#transitions).
 
 5. diffmate moves the publication to `sending` and creates the review with `commit_id` set to the run's head SHA:
    - inline comments for anchored `kept` and `edited` findings, each ending with `<!-- diffmate:finding=<finding-id> -->`;
@@ -345,12 +400,13 @@ The steps below are the `publish` job. The publication, with its ID, was created
 - `diffmate review <pr-url> [--force] [--reviewer grok|codex|auto]`: review one PR now. Without `--force` an existing successful run for the same head SHA, reviewer and model is reused, subject to the [merged PR checks](#merged-pull-requests). Does not change tracking.
 - `diffmate status`: list targets with tracking, latest run, draft freshness with the time of the last head check, and publication state.
 - `diffmate watch`: poll for direct requests and opted-in own PRs and act as the runner in the background.
-- `diffmate tui`: queue view, Activity Log, draft view, decisions, edit in `$EDITOR`, publish, reconcile, abandon an `unknown` publication, discard a target.
+- `diffmate service status|start|stop|enable|disable`: manage the macOS `watch` LaunchAgent. `status` reports launchd state, autostart and runner activity. `start` and `stop` affect this login session. `enable` and `disable` change autostart without starting or stopping the running service.
+- `diffmate tui`: browse the queue and Activity Log, [review a draft](#reviewing-a-draft), search the patch, mark files viewed, compare reviews, act on threads, publish, reconcile, abandon an `unknown` publication or discard a target.
 - `diffmate doctor`: check `gh` auth, the selected CLI versions and flags, storage paths, the runner lock, and the SQLite schema version. Report a recorded Cursor rejection of native schema output without sending a model prompt.
 
 ## Configuration
 
-`~/.config/diffmate/config.toml`: poll interval (default 60 seconds), debounce, run timeout, `max_retries` and `grok_output` (`native` by default, or `cursor`).
+`~/.config/diffmate/config.toml`: `poll_interval_seconds` (60), `debounce_seconds` (60), `run_timeout_minutes` (15), `max_retries` (2) and `grok_output` (`native` by default, or `cursor`). `[review]` controls [reviewer selection](#reviewer-selection) and [own PRs](#own-pull-requests). `[appearance]` controls presentation.
 
 ## Delivery slices
 
