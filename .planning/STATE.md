@@ -1,46 +1,47 @@
 ---
 gsd_state_version: "1.0"
-milestone: v1.2
+milestone: v1.4
+milestone_name: Repeat reviews
 current_phase: 13
 current_phase_name: Search within diffs
-status: Phase 13 executed
-stopped_at: Phase 13 plan 01 complete
-last_updated: "2026-12-25T16:19:18.886Z"
-last_activity: 2026-12-25
-last_activity_desc: Phase 13 planning complete
-state_head: 01caf8d63b97164b6abe5e49faa8d61705304f1b
+status: completed
+stopped_at: Phase 13 complete — no further phase scheduled
+last_updated: "2026-12-31T02:26:46.416Z"
+last_activity: 2026-12-31
+last_activity_desc: Phase 13 verified; v1.3 and v1.4 features accepted
+state_head: a57fa903cfb76efe137b33e7b28613120ec57353
 progress:
-  total_phases: 10
-  completed_phases: 9
-  total_plans: 10
-  completed_plans: 10
+  total_phases: 1
+  completed_phases: 1
+  total_plans: 1
+  completed_plans: 1
   percent: 100
-milestone_name: Files and discussions
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-22)
+See: [PROJECT.md](PROJECT.md) (updated 2026-12-31)
 
 **Core value:** Every PR where my review is directly requested gets an honest, ready-to-read draft without manual steps, and nothing reaches GitHub under my name until I act.
-**Current focus:** [Search within diffs](phases/13-search-within-diffs/13-CONTEXT.md).
+**Current focus:** Phase 13 is complete. The next milestone has not been selected.
 **Source of truth:** SPEC.md wins over every file under .planning/
 
 ## Current Position
 
-Phase: 13 (Search within diffs) — executed
+Phase: 13 (Search within diffs) — complete
 Plan: [13-01](phases/13-search-within-diffs/13-01-PLAN.md)
-Status: [Complete](phases/13-search-within-diffs/13-01-SUMMARY.md).
-Last activity: 2026-12-25 — Phase 13 planning complete
+Progress: 100% (1/1 plans complete)
+Status: [Verified](phases/13-search-within-diffs/13-VERIFICATION.md) · [Acceptance passed](phases/13-search-within-diffs/13-UAT.md)
+Last activity: 2026-12-31 — Phase 13 verified; v1.3 and v1.4 features accepted
+
+[Large reviews and repeat reviews](ROADMAP.md#milestones) landed together in [PR #31](https://github.com/paderinandrey/diffmate/pull/31). Phase 13 was the search plan for v1.3. Viewed files, code comparison and the v1.4 finding groups were accepted alongside it, without additional numbered plans.
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 53
-- Average duration: -
-- Total execution time: 0.0 hours
+- Total plans completed: 54
 
 **By Phase:**
 
@@ -61,6 +62,7 @@ Last activity: 2026-12-25 — Phase 13 planning complete
 | 12.1 | 1 | - | - |
 | 12.2 | 1 | - | - |
 | 12.3 | 1 | - | - |
+| 13 | 1 | 90 min | 90 min |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -172,7 +174,7 @@ Both Task 1 blocking-human gates are satisfied; do not ask again.
 
 ### Roadmap Evolution
 
-- Phase 13 added: Search within diffs. Decisions are in [13-CONTEXT.md](phases/13-search-within-diffs/13-CONTEXT.md).
+- Phase 13 completed: [search decisions](phases/13-search-within-diffs/13-CONTEXT.md) D-01 through D-16 verified. Search reads the open draft's saved patch, not a newer head or expanded context.
 
 ### Pending Todos
 
@@ -200,11 +202,11 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-24T20:16:25.189Z
-Stopped at: Phase 13 plan 01 complete
-Resume file: .planning/phases/13-search-within-diffs/13-01-SUMMARY.md
+Last session: 2026-12-31T02:26:46.416Z
+Stopped at: Phase 13 complete — no further phase scheduled
+Resume file: None
 
 ## Operator Next Steps
 
-- Search, viewed files and revision comparison are implemented in [PR #31](https://github.com/paderinandrey/diffmate/pull/31). Verify them on a repeat review after a push: unchanged files should keep their marks, and omitted findings without evidence should remain uncertain.
-- SPEC.md still has no diff-search section. Use the [Phase 13 decisions](phases/13-search-within-diffs/13-CONTEXT.md) until the owner updates it.
+- The owner decides whether to add the accepted behavior to [SPEC.md](../SPEC.md). Until then, use the [Phase 13 decisions](phases/13-search-within-diffs/13-CONTEXT.md) for search and the [repeat review guide](../docs/install.md#reviewing-another-push) for the tested comparison behavior.
+- Review the older entries in [WINDOWS.md](WINDOWS.md) separately. No Phase 13 acceptance checks remain open.

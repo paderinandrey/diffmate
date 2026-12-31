@@ -34,6 +34,8 @@ Every PR where my review is directly requested gets an honest, ready-to-read dra
 - ✓ Daily use (OPS-01 to OPS-05): launchd install instructions and `diffmate doctor` — Phase 5, v1.0
 - ✓ Queue (QUE-01 to QUE-11): `diffmate watch`, tracking, debounce, retries, macOS notifications, and job handoff — Phase 3, v1.0
 - ✓ Reliability (REL-01 to REL-13): idempotent runs, crash recovery, draft freshness, timeouts, `--force`, signal handling, job attachment — Phase 2, v1.0
+- Search the open draft's saved patch across all changed files — [Phase 13 verification](phases/13-search-within-diffs/13-VERIFICATION.md), v1.3.
+- Carry viewed marks across unchanged patches and compare code and findings after a push — [repeat-review acceptance](phases/13-search-within-diffs/13-UAT.md), v1.3 and v1.4.
 
 ### Active
 
@@ -47,7 +49,7 @@ v1.0 SPEC shipped on 2026-11-14. Five phases, 43 plans. The review agent is the 
 
 ## Next Milestone Goals
 
-The [roadmap](ROADMAP.md#milestones) continues with diff search, viewed files and comparisons across revisions.
+The [v1.3 and v1.4 features](ROADMAP.md#milestones) passed acceptance on 2026-12-31. No next milestone is planned.
 
 ### Out of Scope
 
@@ -135,4 +137,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with the current state.
 
 ---
-*Last updated: 2026-11-14 after v1.0 milestone*
+*Last updated: 2026-12-31 after Phase 13*

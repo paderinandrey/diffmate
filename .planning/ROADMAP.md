@@ -6,17 +6,23 @@ Press `L` from the queue, a draft or the diff to see poll health and the last 50
 
 ## Milestones
 
-- **v1.2 Files and discussions** — [Phase 7](phases/07-review-navigation/07-01-PLAN.md) starts with the changed-file tree and comment navigation.
-- **v1.3 Large reviews** — search within diffs, mark files as viewed and compare revisions after a push.
-- **v1.4 Repeat reviews** — distinguish fixed, remaining, new and uncertain findings across runs.
+[PR #31](https://github.com/paderinandrey/diffmate/pull/31) delivered the v1.3 and v1.4 features together. Both passed [acceptance on two revisions](phases/13-search-within-diffs/13-UAT.md) on 2026-12-31. These are feature milestones, not release tags.
 
+### v1.4 Repeat reviews
+
+`C` [compares findings](../docs/install.md#reviewing-another-push) with the previous successful review. **New** and **Remaining** findings need fresh decisions. A missing finding stays **Uncertain** unless the reviewer supplies evidence of a fix on a different head (**Fixed**).
+
+### Earlier milestones
+
+- **v1.3 Large reviews** — [Phase 13](#phase-13-search-within-diffs) covered `/` search across the saved patch and `n`/`N` navigation. The same PR added local `V` marks and code comparison. Only unchanged file patches carry marks forward. The code tab compares reviewed commits, never an unreviewed push.
+- **v1.2 Files and discussions** — [File tree and navigation](phases/07-review-navigation/07-01-SUMMARY.md), discussion refresh, filters and thread actions.
 - **v1.1 Interactive Review** — [Phase 6](phases/06-interactive-review/06-01-PLAN.md) · [Local verification](phases/06-interactive-review/06-01-SUMMARY.md)
 
 - ✅ **v1.0 SPEC** — Phases 1-5 (shipped 2026-11-14)
 
 ## Phases
 
-- [ ] Phase 13 — [Search within diffs](phases/13-search-within-diffs/13-CONTEXT.md) across the saved patch of the open draft.
+- [x] **Phase 13: Search within diffs** — [Verified](phases/13-search-within-diffs/13-VERIFICATION.md) across the saved patch of the open draft (completed 2026-12-31).
 
 - [x] Phase 12.3 — [GitHub read retries](phases/12.3-github-read-retries/12.3-01-SUMMARY.md) before automatic reviews, with persisted retry limits and Activity Log updates.
 
@@ -49,9 +55,10 @@ Full phase details: [v1.0-ROADMAP.md](milestones/v1.0-ROADMAP.md).
 ### Phase 13: Search within diffs
 
 **Goal:** Search the saved patch of the open draft across every changed file and jump to each match.
-**Requirements**: [13-CONTEXT.md](phases/13-search-within-diffs/13-CONTEXT.md)
+**Requirements**: [D-01 through D-16](phases/13-search-within-diffs/13-CONTEXT.md)
 **Depends on:** Phase 12.3
-**Plans:** 1 plan
+**Plans:** 1/1 plans complete
+**Verification:** [16/16 decisions](phases/13-search-within-diffs/13-VERIFICATION.md) · [7/7 acceptance checks](phases/13-search-within-diffs/13-UAT.md)
 
 Plans:
-- [x] 13-01 — Search the saved patch of the open draft and jump to each match.
+- [x] [13-01](phases/13-search-within-diffs/13-01-SUMMARY.md) — Search the saved patch of the open draft and jump to each match.

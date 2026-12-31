@@ -1,27 +1,14 @@
 ---
-status: testing
+status: complete
 phase: 13-search-within-diffs
 source: [13-01-SUMMARY.md]
 started: 2026-12-30T23:16:00Z
-updated: 2026-12-30T23:50:52Z
+updated: 2026-12-31T02:23:15Z
 ---
 
 ## Current Test
 
-number: 7
-name: Приёмка повторного ревью на PR #4
-expected: |
-  [Тестовый PR #4](https://github.com/paderinandrey/diffmate-fixtures/pull/4) · `ab478ab` → `5e04b8f` · два ревью Codex.
-
-  `/` нашёл `_TOTAL` в трёх файлах. `n` и `N` прошли по кругу. Текст замечания и код из следующего пуша в старый поиск не попали.
-  `V` сохранил отметки у `baskets.py` и `shipping.py`. Изменённый `discounts.py` и новый `returns.py` остались без отметок.
-  `C` показал новое замечание о возврате, оставшуюся ошибку корзины и исправленную скидку. Отклонённая ошибка доставки осталась `Uncertain`, а не `Fixed`.
-
-  Сборка и 30 профильных тестов прошли. На GitHub не опубликовано ни одного ревью.
-  При быстром `↑` + `V` или `↑` + `↑` второе нажатие до перерисовки должно быть отклонено с подсказкой `Key ignored. Check the selection and try again.` После перерисовки `V` должно менять отметку выбранного файла.
-
-  Принимаем результаты повторного ревью и подсказку при быстром вводе?
-awaiting: user response
+[testing complete]
 
 ## Tests
 
@@ -64,24 +51,25 @@ result: pass
 source: automated
 verification: `C` showed New (returns), Remaining (basket), Fixed (discount changed from addition to subtraction), Uncertain (dropped shipping issue, unchanged code). Tab showed only discounts.py and returns.py. Both current findings stayed undecided. SQLite had no publications. GitHub reported zero reviews and zero review threads.
 
-### 7. Приёмка повторного ревью на PR #4
-expected: Confirm the search, viewed marks and comparison results for the two reviewed revisions.
-result: [pending]
+### 7. Accept the repeat review and the corrected input notice
+expected: A key captured before navigation finishes must not act on a different file or report a draft change that did not happen.
+result: pass
+verification: The owner accepted the repeat review on fixture PR #4 (`ab478ab` to `5e04b8f`) after the input fix in `a57fa90`. In the terminal, both `Up V` and `Up Up` ignored the second key with `Key ignored. Check the selection and try again.` Retrying `V` after redraw marked the selected file. A real draft replacement or concurrent edit still triggers the draft warning in the regression tests.
 
 ## Summary
 
 total: 7
-passed: 6
+passed: 7
 issues: 0
-pending: 1
+pending: 0
 skipped: 0
 blocked: 0
 
 ## Observations
 
 - [Fixture PR #4](https://github.com/paderinandrey/diffmate-fixtures/pull/4) remained a draft. Release build `7d9db3f` ran in an isolated home with watch off. The Grok attempt hit its weekly quota before creating a draft. The owner authorized two Codex reviews for this fixture only. The temporary permission was removed after both succeeded.
-- Sending Up and `V` together twice changed the selected file without changing its mark. Up twice in a single batch also moved the focus once. The input guard rejected the second key with `the open draft changed` even though the draft ID and head stayed the same. Pressing `V` after the selection appeared worked. See `src/tui/input.rs` and `src/tui.rs`.
+- The first run exposed a misleading `the open draft changed` message on fast navigation. Test 7 covers the fix on the saved second draft without another model call. The 199 TUI tests passed after the fix.
 
 ## Gaps
 
-[none yet]
+None.
