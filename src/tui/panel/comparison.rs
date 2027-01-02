@@ -35,7 +35,12 @@ impl Panel {
             let items = draft.findings.iter().filter(|f| f.hint.is_some() == linked);
             lines.push((style.bold(), format!("{name} ({})", items.clone().count())));
             for f in items {
-                lines.push((p.text, sanitize(&format!("  {}  {}", f.anchor(), f.title))));
+                let mut line = format!("  {}  {}", f.anchor(), f.title);
+                if let Some(hint) = &f.hint {
+                    line.push_str("  hint: ");
+                    line.push_str(hint);
+                }
+                lines.push((p.text, sanitize(&line)));
             }
         }
         for (name, fixed, style) in [

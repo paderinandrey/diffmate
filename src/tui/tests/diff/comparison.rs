@@ -9,7 +9,8 @@ async fn next(store: &Store, previous: String, head: String) {
     store.call(move |db| {
         db.execute("UPDATE runs SET head_sha=?1 WHERE id=1", [&previous])?;
         db.execute("UPDATE targets SET head_sha=?1 WHERE id=1", [&head])?;
-        db.execute_batch("UPDATE findings SET decision='dropped' WHERE id='4';
+        db.execute_batch("UPDATE findings SET decision='kept' WHERE id='1';
+            UPDATE findings SET decision='dropped' WHERE id='4';
             INSERT INTO jobs(id,kind,target_id,state,enqueued_by_pid,enqueued_by_started_at,created_at,updated_at)
             VALUES(2,'review',1,'succeeded',1,0,1,1)")?;
         db.execute("INSERT INTO runs(id,target_id,job_id,state,result,head_sha,merge_base_sha,base_tip_sha,base_ref,created_at)
@@ -40,7 +41,7 @@ async fn comparison_groups_only_explicit_fixes_and_keeps_decisions_and_publicati
         "New (1)",
         "New risk",
         "Remaining (1)",
-        "Amount is still wrong",
+        "Amount is still wrong  hint: kept",
         "Fixed (agent assessment) (1)",
         "Guard restored",
         "Uncertain (2)",
@@ -49,6 +50,7 @@ async fn comparison_groups_only_explicit_fixes_and_keeps_decisions_and_publicati
     ] {
         assert!(changes.contains(label), "missing {label}: {changes}");
     }
+    assert_eq!(changes.matches("hint:").count(), 1, "{changes}");
     for absent in ["Contradicted by link", "Dropped, not fixed", "Unrelated ID"] {
         assert!(!changes.contains(absent), "{changes}");
     }

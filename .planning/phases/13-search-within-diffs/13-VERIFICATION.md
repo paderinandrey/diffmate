@@ -1,6 +1,6 @@
 ---
 phase: 13-search-within-diffs
-verified: 2026-12-31T02:25:12Z
+verified: 2027-01-02T12:00:04Z
 status: passed
 score: 16/16 must-haves verified
 behavior_unverified: 0
@@ -11,6 +11,7 @@ covered_files:
   - .planning/phases/13-search-within-diffs/13-CONTEXT.md
   - .planning/phases/13-search-within-diffs/13-UAT.md
   - src/tui.rs
+  - src/tui/compare.rs
   - src/tui/diff_query.rs
   - src/tui/diff_search.rs
   - src/tui/draw.rs
@@ -19,6 +20,7 @@ covered_files:
   - src/tui/model.rs
   - src/tui/model/code.rs
   - src/tui/model/navigation.rs
+  - src/tui/panel/comparison.rs
   - src/tui/panel/help.rs
   - src/tui/search.rs
   - src/tui/tests/diff.rs
@@ -37,7 +39,7 @@ covered_files:
   - src/tui/viewer/search_cursor_tests.rs
   - src/tui/viewer/search_tests.rs
   - src/tui/viewer/tree/keys.rs
-covered_digest: "v4:sha256:08a682de176912dbb63c9bc7f89c30db3b936c9bbdd9a96600e1eb2257084bf4"
+covered_digest: "v4:sha256:305b848738043750fa3617f6df27dd74956fca69c72a0a9b8358a800cf834f1d"
 ---
 
 # Phase 13: Search within diffs
@@ -72,3 +74,5 @@ The [plan](13-01-PLAN.md) implements the [16 search decisions](13-CONTEXT.md). V
 Draft navigation routes keys to `diff_query_key`. `jump_diff_query` searches the viewer's saved files. `QueryHits::advance` steps through cached hits or seeks from the current cursor. `Viewer::reveal_hit` selects the source row and its display column. Queue search remains separate.
 
 At `a57fa90`, 32 targeted tests passed (nextest run `bdc81416-fd0a-4fb6-b0a7-3a6ec3396cb3`). The selection covered diff search, queue and thread navigation, viewed files, comparisons and stale input. The terminal checks used isolated data. [Acceptance](13-UAT.md) passed 7/7 with no outstanding gaps.
+
+The [v1.4 recheck](../../v1.4-MILESTONE-AUDIT.md) passed 47 targeted tests (nextest run `912e2e49-be8c-49f6-a0e0-4281c8b712e4`). In an isolated terminal, `V` buffered after Enter, `n` or `N` left both files unmarked. Retrying after redraw marked only the displayed file. The comparison showed the prior decision on Remaining rows without changing the current decision.

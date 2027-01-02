@@ -60,6 +60,32 @@ async fn queued_mark_after_navigation_asks_to_retry_without_changing_the_file() 
 }
 
 #[tokio::test]
+async fn queued_mark_after_a_search_jump_waits_for_the_destination_to_be_shown() {
+    use KeyCode::{Char, Enter};
+
+    let (tmp, store) = open().await;
+    super::diff::sample(&store).await;
+    let paths = paths(&tmp);
+    let mut session = shown(&store, &paths.lock()).await;
+    press(&mut session, &store, &paths, &[Char('/'), Char('@')]).await;
+
+    for (jump, file) in [(Enter, 1), (Char('n'), 0), (Char('N'), 1)] {
+        session.note_window(80, 8);
+        press(&mut session, &store, &paths, &[jump, Char('V')]).await;
+        assert_eq!(
+            session.notice(),
+            Some("Key ignored. Check the selection and try again.")
+        );
+        assert!(store.viewed(1).await.unwrap().is_empty());
+
+        session.note_window(80, 8);
+        press(&mut session, &store, &paths, &[Char('V')]).await;
+        assert!(store.viewed(1).await.unwrap().contains(&file));
+        press(&mut session, &store, &paths, &[Char('V')]).await;
+    }
+}
+
+#[tokio::test]
 async fn queued_approve_drops_when_the_draft_changes() {
     let (tmp, store) = open().await;
     publish::seed(&store).await;

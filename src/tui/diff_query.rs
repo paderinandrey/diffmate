@@ -24,6 +24,7 @@ impl Session {
         }
         if let DiffQuery::Matches(hits) = query {
             view.reveal_hit(&draft, hits);
+            self.panel_generation += 1;
             let notice = hits.counter();
             self.set_notice(notice);
         }
